@@ -1006,8 +1006,19 @@ export default function App() {
     ));
   };
 
-  const eliminarEstudiante = (estudianteId: string) => {
+  const eliminarEstudiante = async (estudianteId: string) => {
+    if (!window.confirm('¿Eliminar este alumno? Se borrarán sus datos, solicitudes y disponibilidad. Esta acción no se puede deshacer.')) return;
     setEstudiantes(prev => prev.filter(est => est.id !== estudianteId));
+    if (supabase) {
+      await supabase.from('requests').delete().eq('student_id', estudianteId);
+      await supabase.from('availability').delete().eq('student_id', estudianteId);
+      await supabase.from('students').delete().eq('id', estudianteId);
+    }
+  };
+
+  const eliminarProfesor = (profesorId: number) => {
+    if (!window.confirm('¿Eliminar este profesor? Esta acción no se puede deshacer.')) return;
+    setProfesores(prev => prev.filter(p => p.id !== profesorId));
   };
 
   const reordenarSolicitudes = (nuevasSolicitudes: any[]) => {
@@ -3366,6 +3377,9 @@ export default function App() {
                         }}>
                           <MessageCircle size={16} />
                         </Button>
+                        <Button variant="secondary" className="p-2 h-9 w-9 hover:bg-red-500/20 hover:border-red-500/30 hover:text-red-400" onClick={() => eliminarEstudiante(est.id)}>
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -4380,17 +4394,26 @@ export default function App() {
                       <p className="text-[10px] text-white/40 uppercase font-bold">{prof.materias.join(', ')}</p>
                     </div>
                   </div>
-                  <div 
-                    className={cn(
-                      "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all cursor-pointer",
-                      prof.activo ? "bg-brand-green border-brand-green" : "border-white/20"
-                    )}
-                    onClick={() => {
-                      const updated = { ...prof, activo: !prof.activo };
-                      setProfesores(prev => prev.map(p => p.id === prof.id ? updated : p));
-                    }}
-                  >
-                    {prof.activo && <CheckCircle2 size={14} className="text-brand-dark" />}
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="text-red-400/40 hover:text-red-400 transition-colors p-1"
+                      title="Eliminar profesor"
+                      onClick={() => eliminarProfesor(prof.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <div
+                      className={cn(
+                        "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all cursor-pointer",
+                        prof.activo ? "bg-brand-green border-brand-green" : "border-white/20"
+                      )}
+                      onClick={() => {
+                        const updated = { ...prof, activo: !prof.activo };
+                        setProfesores(prev => prev.map(p => p.id === prof.id ? updated : p));
+                      }}
+                    >
+                      {prof.activo && <CheckCircle2 size={14} className="text-brand-dark" />}
+                    </div>
                   </div>
                 </div>
                 <div className="space-y-3">
