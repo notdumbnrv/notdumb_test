@@ -287,50 +287,7 @@ export default function App() {
   const [profesores, setProfesores] = useState<Profesor[]>(() => {
     const saved = localStorage.getItem('profesores');
     if (saved) return JSON.parse(saved);
-    return [
-      {
-        id: 1,
-        nombre: 'Carlos',
-        apellidos: 'García',
-        materias: ['Matemáticas', 'Física'],
-        disponibilidad: generarTodosLosSlots(),
-        activo: true,
-        fechaInicio: '2023-09-01',
-        email: 'carlos@notdumb.es',
-        telefono: '600111222',
-        sexo: 'Masculino',
-        cumpleaños: '1990-05-15',
-        idiomas: ['Español', 'Inglés'],
-        direccion: { calle: 'Calle Mayor 1', cp: '28001', ciudad: 'Madrid', pais: 'España' },
-        detallesBancarios: { iban: 'ES1234567890', bic: 'BIC123', titular: 'Carlos García', residencia: 'Madrid' },
-        facturas: [],
-        contratoUrl: '#',
-        mensajesPrivados: [],
-        clasesRealizadas: [],
-        clasesProgramadas: []
-      },
-      {
-        id: 2,
-        nombre: 'Ana',
-        apellidos: 'Martínez',
-        materias: ['Química', 'Biología'],
-        disponibilidad: generarTodosLosSlots(),
-        activo: true,
-        fechaInicio: '2023-10-15',
-        email: 'ana@notdumb.es',
-        telefono: '600333444',
-        sexo: 'Femenino',
-        cumpleaños: '1992-08-20',
-        idiomas: ['Español', 'Francés'],
-        direccion: { calle: 'Calle Alcalá 10', cp: '28014', ciudad: 'Madrid', pais: 'España' },
-        detallesBancarios: { iban: 'ES0987654321', bic: 'BIC456', titular: 'Ana Martínez', residencia: 'Madrid' },
-        facturas: [],
-        contratoUrl: '#',
-        mensajesPrivados: [],
-        clasesRealizadas: [],
-        clasesProgramadas: []
-      }
-    ];
+    return [];
   });
 
   const [selectedProfesorId, setSelectedProfesorId] = useState<number | null>(null);
