@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(unzip -o \"notdumb-planificador \\(1\\).zip\" -d \"planificador-natalia-v2\")",
+      "Bash(xargs grep:*)",
+      "Bash(npm run:*)",
+      "Bash(unzip -l \"notdumb-planificador \\(1\\).zip\")"
+    ]
+  }
+}
