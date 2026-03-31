@@ -3082,10 +3082,11 @@ export default function App() {
               setLoadingPreviousNotes(true);
               try {
                 const lastRequest = await databaseService.getLastRequest(estudianteActual.id);
-                if (lastRequest && lastRequest.archivos && lastRequest.archivos.length > 0) {
+                const prevArchivos = lastRequest?.archivos as string[] | undefined;
+                if (prevArchivos && prevArchivos.length > 0) {
                   // Filter out duplicates
                   const existingFiles = new Set(requestData.archivos);
-                  const newFiles = lastRequest.archivos.filter((f: string) => !existingFiles.has(f));
+                  const newFiles = prevArchivos.filter((f: string) => !existingFiles.has(f));
                   
                   if (newFiles.length > 0) {
                     setRequestData({
