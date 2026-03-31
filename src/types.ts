@@ -65,6 +65,7 @@ export interface ArchivoFicha {
   id: string;
   nombre: string;
   url: string;
+  path?: string;  // Supabase Storage path (notes/<studentId>/<filename>)
   fecha: string;
   tipo: string;
 }

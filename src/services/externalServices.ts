@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import {
   Estudiante, TemaData, Profesor, UserRole,
-  ClasePublicada, ReservaClase, ListaEsperaEntry, Compra
+  ClasePublicada, ReservaClase, ListaEsperaEntry, Compra, ArchivoFicha
 } from '../types';
 
 // ─── SUPABASE CLIENT ─────────────────────────────────────────────────────────
@@ -64,6 +64,7 @@ function rowToEstudiante(r: Record<string, unknown>): Estudiante {
     reservas:           [],
     esNuevo:            false,
     tienePrueba:        (r.rol as string) === 'alumno_prueba',
+    archivosFicha:      ((r.archivos_ficha as ArchivoFicha[]) || []),
   };
 }
 
@@ -277,6 +278,12 @@ export const databaseService = {
     if (!supabase) return;
     const { error } = await supabase.from('students').update({ creditos }).eq('id', estudianteId);
     if (error) console.error('[Supabase] updateStudentCreditos:', error.message);
+  },
+
+  async updateStudentArchivosFicha(studentId: string, archivos: ArchivoFicha[]): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('students').update({ archivos_ficha: archivos }).eq('id', studentId);
+    if (error) console.error('[Supabase] updateStudentArchivosFicha:', error.message);
   },
 
   async updateStudentStripeId(estudianteId: string, stripeCustomerId: string): Promise<void> {

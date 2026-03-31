@@ -733,6 +733,33 @@ export default function App() {
           ));
         }
       });
+
+    // 3. Requests → temas con archivos (apuntes del alumno)
+    supabase
+      .from('requests')
+      .select('*')
+      .eq('student_id', selectedStudentId)
+      .then(({ data, error }) => {
+        if (error) { console.error('[Admin Ficha] requests error:', error.message); return; }
+        if (!data || data.length === 0) return;
+        const temas = data.map((r: any) => ({
+          curso:        r.curso         || '',
+          asignatura:   r.asignatura    || '',
+          tema:         r.tema          || '',
+          subtemas:     r.subtemas      || [],
+          nota:         r.nota          ?? 5,
+          horas:        r.horas         ?? 1,
+          fechaExamen:  r.fecha_examen  || null,
+          urgente:      r.urgente       ?? false,
+          tiposClase:   r.tipos_clase   || [],
+          comentarios:  r.comentarios   || '',
+          archivos:     r.archivos      || [],
+          sinApuntes:   false,
+        }));
+        setEstudiantes(prev => prev.map(e =>
+          e.id === selectedStudentId ? { ...e, temas } : e
+        ));
+      });
   }, [adminTab, selectedStudentId]);
 
   // --- HELPERS ---
@@ -3906,6 +3933,43 @@ export default function App() {
           )}
 
           {studentDetailTab === 'notas' && (
+            <div className="space-y-8">
+
+            {/* ── Apuntes subidos por el alumno ─────────────────────────── */}
+            {(() => {
+              const temasConArchivos = est.temas.filter(t => t.archivos && t.archivos.length > 0);
+              if (temasConArchivos.length === 0) return (
+                <Card className="py-8 text-center text-white/20 italic text-sm">
+                  Este alumno no ha subido apuntes todavía.
+                </Card>
+              );
+              return (
+                <Card className="space-y-5">
+                  <h3 className="text-lg font-bold flex items-center gap-2">
+                    <BookOpen className="text-brand-green" size={20} /> Apuntes del Alumno
+                  </h3>
+                  <div className="space-y-4">
+                    {temasConArchivos.map((tema, ti) => (
+                      <div key={ti} className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                        <div>
+                          <p className="text-xs font-bold text-brand-green uppercase tracking-wider">{tema.asignatura}</p>
+                          <p className="text-sm font-bold text-white/90">{tema.tema}</p>
+                          {tema.subtemas.length > 0 && (
+                            <p className="text-[10px] text-white/40">{tema.subtemas.join(', ')}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {tema.archivos.map((path: string, fi: number) => (
+                            <FileLink key={fi} path={path} index={fi} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              );
+            })()}
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <Card className="space-y-6">
                 <h3 className="text-lg font-bold flex items-center gap-2">
@@ -3955,23 +4019,37 @@ export default function App() {
                   <FileText className="text-brand-green" size={20} /> Archivos Adjuntos
                 </h3>
                 <div className="space-y-4">
-                  <div 
+                  <div
                     className="border-2 border-dashed border-white/10 rounded-3xl p-8 text-center space-y-4 hover:border-brand-green/30 transition-colors cursor-pointer relative"
                     onClick={() => {
                       const input = document.createElement('input');
                       input.type = 'file';
-                      input.onchange = (e) => {
-                        const file = (e.target as HTMLInputElement).files?.[0];
-                        if (file) {
-                          const nuevoArchivo = {
-                            id: Date.now().toString(),
-                            nombre: file.name,
-                            url: '#',
-                            fecha: new Date().toLocaleDateString(),
-                            tipo: file.type
-                          };
-                          updateEstudiante({ archivosFicha: [nuevoArchivo, ...(est.archivosFicha || [])] });
+                      input.multiple = true;
+                      input.accept = 'image/*,.pdf,.doc,.docx';
+                      input.onchange = async (e) => {
+                        const files = Array.from((e.target as HTMLInputElement).files || []);
+                        if (files.length === 0) return;
+                        const nuevos = [...(est.archivosFicha || [])];
+                        for (const file of files) {
+                          try {
+                            const data = await storageService.uploadNote(file, est.id.toString());
+                            if (data) {
+                              nuevos.unshift({
+                                id: Date.now().toString(),
+                                nombre: file.name,
+                                url: data.path,
+                                path: data.path,
+                                fecha: new Date().toLocaleDateString('es-ES'),
+                                tipo: file.type,
+                              });
+                            }
+                          } catch (err) {
+                            console.error('[Admin] Error subiendo archivo a Storage:', err);
+                            alert('Error al subir el archivo. Verifica que el bucket student-notes esté configurado.');
+                          }
                         }
+                        updateEstudiante({ archivosFicha: nuevos });
+                        databaseService.updateStudentArchivosFicha(est.id, nuevos).catch(console.error);
                       };
                       input.click();
                     }}
@@ -3979,7 +4057,7 @@ export default function App() {
                     <Upload className="mx-auto text-white/20" size={32} />
                     <div>
                       <p className="font-bold">Subir archivos</p>
-                      <p className="text-xs text-white/40">PDF, JPG, PNG (Max 10MB)</p>
+                      <p className="text-xs text-white/40">PDF, JPG, PNG, DOC (Max 10MB)</p>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -3992,7 +4070,12 @@ export default function App() {
                             <p className="text-[10px] text-white/20">{file.fecha}</p>
                           </div>
                         </div>
-                        <Button variant="secondary" size="sm" className="p-2 h-8 w-8">
+                        <Button variant="secondary" size="sm" className="p-2 h-8 w-8" onClick={async () => {
+                          const path = file.path || file.url;
+                          if (!path || path === '#') return;
+                          const url = await storageService.getNoteUrl(path);
+                          if (url) window.open(url, '_blank');
+                        }}>
                           <Download size={14} />
                         </Button>
                       </div>
@@ -4000,6 +4083,7 @@ export default function App() {
                   </div>
                 </div>
               </Card>
+            </div>
             </div>
           )}
         </div>
