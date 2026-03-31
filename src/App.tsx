@@ -658,6 +658,31 @@ export default function App() {
     });
   }, [screen]);
 
+  // Fetch student's requests (temas + archivos) from Supabase when they open mis-solicitudes
+  useEffect(() => {
+    if (screen !== 'mis-solicitudes' || !estudianteActual?.id || !supabase) return;
+    supabase.from('requests').select('*').eq('student_id', estudianteActual.id)
+      .then(({ data, error }) => {
+        if (error || !data || data.length === 0) return;
+        const temas = data.map((r: any) => ({
+          curso:        r.curso         || '',
+          asignatura:   r.asignatura    || '',
+          tema:         r.tema          || '',
+          subtemas:     r.subtemas      || [],
+          nota:         r.nota          ?? 5,
+          horas:        r.horas         ?? 1,
+          fechaExamen:  r.fecha_examen  || null,
+          urgente:      r.urgente       ?? false,
+          tiposClase:   r.tipos_clase   || [],
+          comentarios:  r.comentarios   || '',
+          archivos:     r.archivos      || [],
+          sinApuntes:   false,
+        }));
+        setEstudianteActual(prev => prev ? { ...prev, temas } : prev);
+        setEstudiantes(prev => prev.map(e => e.id === estudianteActual.id ? { ...e, temas } : e));
+      });
+  }, [screen, estudianteActual?.id]);
+
   // Fetch student's facturas from Supabase when they open the perfil screen
   useEffect(() => {
     if (screen !== 'perfil' || !estudianteActual?.id || !supabase) return;
@@ -950,6 +975,35 @@ export default function App() {
       }
       return est;
     }));
+  };
+
+  const eliminarArchivo = async (studentId: string, temaAsignatura: string, temaNombre: string, path: string) => {
+    // 1. Borrar de Supabase Storage
+    if (supabase) {
+      const { error: storageErr } = await supabase.storage.from('student-notes').remove([path]);
+      if (storageErr) console.error('[eliminarArchivo] Storage error:', storageErr.message);
+
+      // 2. Actualizar la tabla requests — quitar el path del array archivos
+      const { data: rows } = await supabase.from('requests').select('id, archivos')
+        .eq('student_id', studentId).eq('asignatura', temaAsignatura).eq('tema', temaNombre);
+      if (rows) {
+        for (const row of rows) {
+          const nuevosArchivos = ((row.archivos as string[]) || []).filter(p => p !== path);
+          await supabase.from('requests').update({ archivos: nuevosArchivos }).eq('id', row.id);
+        }
+      }
+    }
+
+    // 3. Actualizar estado local
+    const updateTemas = (temas: any[]) => temas.map(t =>
+      t.asignatura === temaAsignatura && t.tema === temaNombre
+        ? { ...t, archivos: (t.archivos as string[]).filter((p: string) => p !== path) }
+        : t
+    );
+    setEstudianteActual(prev => prev ? { ...prev, temas: updateTemas(prev.temas) } : prev);
+    setEstudiantes(prev => prev.map(e =>
+      e.id === studentId ? { ...e, temas: updateTemas(e.temas) } : e
+    ));
   };
 
   const eliminarEstudiante = (estudianteId: string) => {
@@ -1949,6 +2003,42 @@ export default function App() {
         </div>
       </Card>
 
+      {(() => {
+        const temasConArchivos = (estudianteActual?.temas || []).filter(t => t.archivos && t.archivos.length > 0);
+        if (temasConArchivos.length === 0) return null;
+        return (
+          <Card className="space-y-5">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <BookOpen className="text-brand-green" size={20} /> Mis Apuntes
+            </h3>
+            <div className="space-y-4">
+              {temasConArchivos.map((tema, ti) => (
+                <div key={ti} className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                  <div>
+                    <p className="text-xs font-bold text-brand-green uppercase tracking-wider">{tema.asignatura}</p>
+                    <p className="text-sm font-bold text-white/90">{tema.tema}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(tema.archivos as string[]).map((path: string, fi: number) => (
+                      <div key={fi} className="flex items-center gap-1">
+                        <FileLink path={path} index={fi} />
+                        <button
+                          className="text-red-400/60 hover:text-red-400 transition-colors ml-1"
+                          title="Eliminar apunte"
+                          onClick={() => eliminarArchivo(estudianteActual!.id, tema.asignatura, tema.tema, path)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+      })()}
+
       {(facturasAlumnoLoading || facturasAlumno.length > 0) && (
         <Card className="space-y-4">
           <h3 className="text-lg font-bold flex items-center gap-2">
@@ -2023,25 +2113,78 @@ export default function App() {
       <div className="space-y-4">
         {estudianteActual?.temas.length === 0 ? (
           <Card className="text-center py-12">
+            <ClipboardList size={40} className="text-white/20 mx-auto mb-3" />
             <p className="text-white/40">No tienes solicitudes activas en este momento.</p>
           </Card>
         ) : (
           estudianteActual?.temas.map((t, i) => (
-            <Card key={i} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-brand-green font-bold">{t.asignatura}</span>
-                  <span className="text-xs bg-white/10 px-2 py-1 rounded-full">{t.horas}h</span>
+            <Card key={i} className="space-y-4">
+              {/* Cabecera */}
+              <div className="flex flex-col md:flex-row justify-between items-start gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-brand-green font-bold text-lg">{t.asignatura}</span>
+                    <span className="text-xs bg-white/10 px-2 py-1 rounded-full font-bold">{t.horas}h</span>
+                    <span className={cn("text-xs px-2 py-1 rounded-full font-bold", t.urgente ? "bg-red-500/20 text-red-400" : "bg-blue-500/20 text-blue-400")}>
+                      {t.urgente ? '🔴 Urgente' : 'Normal'}
+                    </span>
+                  </div>
+                  <h3 className="font-bold text-white">{t.tema}</h3>
+                  {(t.subtemas || []).length > 0 && (
+                    <p className="text-sm text-white/40">{(t.subtemas || []).join(', ')}</p>
+                  )}
                 </div>
-                <h3 className="font-bold">{t.tema}</h3>
-                <p className="text-sm text-white/40">{(t.subtemas || []).join(', ')}</p>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className={cn("text-xs px-3 py-1 rounded-full", t.urgente ? "bg-red-500/20 text-red-500" : "bg-blue-500/20 text-blue-500")}>
-                  {t.urgente ? 'Urgente' : 'Normal'}
-                </span>
                 <DeleteButton onDelete={() => eliminarSolicitud(estudianteActual.id, i)} />
               </div>
+
+              {/* Detalles */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 pt-2 border-t border-white/10">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/30">Nivel</p>
+                  <p className="text-sm font-bold">{t.nota ?? '—'}/10</p>
+                </div>
+                {t.fechaExamen && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-white/30">Fecha Examen</p>
+                    <p className="text-sm font-bold">{new Date(t.fechaExamen).toLocaleDateString('es-ES')}</p>
+                  </div>
+                )}
+                {(t.tiposClase || []).length > 0 && (
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-white/30">Tipo</p>
+                    <p className="text-sm font-bold">{(t.tiposClase || []).join(', ')}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Comentarios */}
+              {t.comentarios && (
+                <div className="bg-white/5 rounded-xl p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/30 mb-1">Comentarios</p>
+                  <p className="text-sm text-white/60">{t.comentarios}</p>
+                </div>
+              )}
+
+              {/* Archivos / apuntes */}
+              {(t.archivos || []).length > 0 && (
+                <div className="pt-2 border-t border-white/10">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/30 mb-2">Apuntes adjuntos</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(t.archivos as string[]).map((path: string, fi: number) => (
+                      <div key={fi} className="flex items-center gap-1">
+                        <FileLink path={path} index={fi} />
+                        <button
+                          className="text-red-400/60 hover:text-red-400 transition-colors"
+                          title="Eliminar apunte"
+                          onClick={() => eliminarArchivo(estudianteActual.id, t.asignatura, t.tema, path)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </Card>
           ))
         )}
