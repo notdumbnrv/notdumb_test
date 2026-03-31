@@ -1932,7 +1932,7 @@ export default function App() {
         type="password" 
         value={loginData.password} 
         onChange={(v: string) => setLoginData({...loginData, password: v})} 
-        placeholder="admin2025"
+        placeholder="••••••••"
       />
       <div className="flex flex-col gap-3">
         <Button className="w-full" onClick={() => loginData.password === 'admin2025' ? setScreen('dashboard') : alert('Contraseña incorrecta')}>
