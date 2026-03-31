@@ -486,6 +486,25 @@ export default function App() {
     localStorage.setItem('clasesPublicadas', JSON.stringify(clasesPublicadas));
   }, [clasesPublicadas]);
 
+  // ── One-time cleanup: remove hardcoded test data ─────────────────────────
+  useEffect(() => {
+    const TEST_PROFESOR_IDS = [1, 2]; // Carlos García, Ana Martínez
+    const TEST_STUDENT_NAMES = ['natalia']; // alumno de prueba
+
+    setProfesores(prev => {
+      const cleaned = prev.filter(p => !TEST_PROFESOR_IDS.includes(p.id));
+      return cleaned;
+    });
+
+    setEstudiantes(prev => {
+      const cleaned = prev.filter(e =>
+        !TEST_STUDENT_NAMES.includes(e.nombre.toLowerCase().trim())
+      );
+      return cleaned;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync edit form when editingStudent changes
   useEffect(() => {
     if (editingStudent) {
