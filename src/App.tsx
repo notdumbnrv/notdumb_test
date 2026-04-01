@@ -4900,26 +4900,52 @@ export default function App() {
 
             {profesorDetailTab === 'disponibilidad' && (
               <Card>
-                <h4 className="font-bold mb-6">Disponibilidad Semanal</h4>
-                <div className="grid grid-cols-7 gap-2">
-                  {DIAS.map(dia => (
-                    <div key={dia} className="space-y-2">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-center text-white/20">{dia}</p>
-                      <div className="space-y-1">
-                        {HORAS.map(hora => {
-                          const isAvailable = prof.disponibilidad.includes(`${dia}-${hora}`);
-                          return (
-                            <div 
-                              key={hora}
-                              className={cn(
-                                "h-6 rounded border transition-all",
-                                isAvailable ? "bg-brand-green/20 border-brand-green/30" : "bg-white/[0.02] border-white/5"
-                              )}
-                              title={`${dia} ${hora}`}
-                            />
-                          );
-                        })}
+                <div className="flex items-center justify-between mb-6">
+                  <h4 className="font-bold">Disponibilidad Semanal</h4>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => {
+                      const todos = DIAS.flatMap(d => HORAS.map(h => `${d}-${h}`));
+                      setProfesores(prev => prev.map(p => p.id === prof.id ? { ...p, disponibilidad: todos } : p));
+                    }}>Seleccionar todo</Button>
+                    <Button variant="secondary" size="sm" onClick={() => {
+                      setProfesores(prev => prev.map(p => p.id === prof.id ? { ...p, disponibilidad: [] } : p));
+                    }}>Limpiar</Button>
+                  </div>
+                </div>
+                <p className="text-xs text-white/40 mb-4">Haz clic en cada franja para marcarla como disponible</p>
+                <div className="grid grid-cols-6 gap-2">
+                  <div className="space-y-1 pt-6">
+                    {HORAS.map(hora => (
+                      <div key={hora} className="h-7 flex items-center">
+                        <span className="text-[10px] text-white/30 font-bold">{hora}</span>
                       </div>
+                    ))}
+                  </div>
+                  {DIAS.map(dia => (
+                    <div key={dia} className="space-y-1">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-center text-white/40 h-6 flex items-center justify-center">{dia.slice(0,3)}</p>
+                      {HORAS.map(hora => {
+                        const slot = `${dia}-${hora}`;
+                        const isAvailable = prof.disponibilidad.includes(slot);
+                        return (
+                          <div
+                            key={hora}
+                            className={cn(
+                              "h-7 rounded border transition-all cursor-pointer hover:opacity-80",
+                              isAvailable
+                                ? "bg-brand-green/30 border-brand-green/50"
+                                : "bg-white/[0.03] border-white/10 hover:bg-white/10"
+                            )}
+                            title={`${dia} ${hora}`}
+                            onClick={() => {
+                              const nueva = isAvailable
+                                ? prof.disponibilidad.filter(s => s !== slot)
+                                : [...prof.disponibilidad, slot];
+                              setProfesores(prev => prev.map(p => p.id === prof.id ? { ...p, disponibilidad: nueva } : p));
+                            }}
+                          />
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
