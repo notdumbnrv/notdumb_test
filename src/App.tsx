@@ -1062,6 +1062,14 @@ export default function App() {
   };
 
   // --- SCHEDULING ALGORITHM V7.0 ---
+  // Partial subject match: "Matemáticas" covers "Matemáticas I", "Matemáticas II", etc.
+  const materiaMatch = (materias: string[], asignatura: string) =>
+    materias.some(m =>
+      m.toLowerCase() === asignatura.toLowerCase() ||
+      asignatura.toLowerCase().startsWith(m.toLowerCase()) ||
+      m.toLowerCase().startsWith(asignatura.toLowerCase())
+    );
+
   // Helper to normalize theme names for cross-course grouping
   const normalizeTheme = (name: string) => {
     const n = name.toLowerCase()
@@ -1143,7 +1151,7 @@ export default function App() {
 
       if (horasAsignadas < n.horas) {
         let razon = 'Sin disponibilidad compatible';
-        const profsDisponibles = profesores.filter(p => p.materias.includes(n.asignatura));
+        const profsDisponibles = profesores.filter(p => materiaMatch(p.materias, n.asignatura));
         if (profsDisponibles.length === 0) {
           razon = 'No hay profesores para esta asignatura';
         } else {
@@ -1265,7 +1273,7 @@ export default function App() {
               }
 
               const profsAvail = profesores.length > 0
-                ? profesores.filter(p => p.materias.includes(n.asignatura) && p.disponibilidad.includes(slot) && !tracking.profesorSlotsOcupados[p.id]?.has(slot))
+                ? profesores.filter(p => materiaMatch(p.materias, n.asignatura) && p.disponibilidad.includes(slot) && !tracking.profesorSlotsOcupados[p.id]?.has(slot))
                 : [DEFAULT_PROFESOR];
 
               return n.disponibilidad.includes(slot) &&
@@ -1299,7 +1307,7 @@ export default function App() {
           const [dia] = slot.split('-');
           const profsForSlot = profesores.length > 0
             ? profesores.filter(p =>
-                p.materias.includes(targetNeed.asignatura) &&
+                materiaMatch(p.materias, targetNeed.asignatura) &&
                 p.disponibilidad.includes(slot) &&
                 !tracking.profesorSlotsOcupados[p.id]?.has(slot)
               )
@@ -1715,7 +1723,7 @@ export default function App() {
     let maxScore = 0;
 
     for (const slot of slots) {
-      const prof = profesores.find(p => p.activo && p.materias.includes(asignatura) && p.disponibilidad.includes(slot));
+      const prof = profesores.find(p => p.activo && materiaMatch(p.materias, asignatura) && p.disponibilidad.includes(slot));
       if (!prof) continue;
 
       const slotOcupado = currentClases.some(c => c.slot === slot);
