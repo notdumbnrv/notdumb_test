@@ -143,7 +143,7 @@ const DEFAULT_PROFESOR: Profesor = {
   apellidos:     'Rodríguez',
   email:         'natalia@notdumb.es',
   materias:      ['Matemáticas', 'Física', 'Química', 'Biología', 'Física y Química'],
-  disponibilidad: [],
+  disponibilidad: DIAS.flatMap(dia => HORAS.map(hora => `${dia}-${hora}`)),
   activo:        true,
   fechaInicio:   '2024-09-01',
 };
