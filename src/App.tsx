@@ -295,6 +295,8 @@ export default function App() {
   const [showAddProfesor, setShowAddProfesor] = useState(false);
   const [showCreateProfInvoice, setShowCreateProfInvoice] = useState(false);
   const [newProfInvoice, setNewProfInvoice] = useState({ monto: 0, fecha: new Date().toISOString().split('T')[0], descripcion: '' });
+  const TODAS_MATERIAS = ['Matemáticas', 'Física', 'Química', 'Biología', 'Física y Química'];
+  const TODOS_SLOTS = DIAS.flatMap(dia => HORAS.map(hora => `${dia}-${hora}`));
   const [newProfesor, setNewProfesor] = useState<Partial<Profesor>>({
     nombre: '',
     apellidos: '',
@@ -302,13 +304,13 @@ export default function App() {
     telefono: '',
     sexo: '',
     cumpleaños: '',
-    materias: [],
+    materias: TODAS_MATERIAS,
     activo: true,
     fechaInicio: new Date().toISOString().split('T')[0],
     idiomas: [],
     direccion: { calle: '', cp: '', ciudad: '', pais: '' },
     detallesBancarios: { iban: '', bic: '', titular: '', residencia: '' },
-    disponibilidad: []
+    disponibilidad: TODOS_SLOTS
   });
 
   const [screen, setScreen] = useState<'inicial' | 'login-alumno' | 'login-admin' | 'login-entrenador' | 'opciones-nuevo' | 'opciones-recurrente' | 'menu-alumno-prueba' | 'menu-alumno-recurrente' | 'disponibilidad' | 'asignatura' | 'bloques' | 'temas' | 'subtemas' | 'detalles' | 'confirmacion' | 'gracias' | 'dashboard' | 'perfil' | 'mis-solicitudes' | 'horario-semanal' | 'mis-reservas' | 'tienda' | 'recuperar-contrasena'>('inicial');
@@ -5220,7 +5222,7 @@ export default function App() {
                   setProfesores([...profesores, nuevo]);
                   setShowAddProfesor(false);
                   setNewProfesor({
-                    nombre: '', apellidos: '', email: '', telefono: '', sexo: '', cumpleaños: '', materias: [], activo: true, fechaInicio: new Date().toISOString().split('T')[0], idiomas: [], direccion: { calle: '', cp: '', ciudad: '', pais: '' }, detallesBancarios: { iban: '', bic: '', titular: '', residencia: '' }, disponibilidad: []
+                    nombre: '', apellidos: '', email: '', telefono: '', sexo: '', cumpleaños: '', materias: TODAS_MATERIAS, activo: true, fechaInicio: new Date().toISOString().split('T')[0], idiomas: [], direccion: { calle: '', cp: '', ciudad: '', pais: '' }, detallesBancarios: { iban: '', bic: '', titular: '', residencia: '' }, disponibilidad: TODOS_SLOTS
                   });
                 }}>Crear Profesor</Button>
               </div>
