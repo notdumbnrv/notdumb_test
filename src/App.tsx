@@ -1248,14 +1248,16 @@ export default function App() {
         tracking.profesorSlotsOcupados[p.id] = new Set();
       });
 
-      // Helper to get date of a slot
+      // Helper to get date of a slot — always targets NEXT week's Monday
+      // (the planner generates the schedule for the coming full week, not the current partial one)
       const getSlotDate = (dia: string) => {
         const index = DIAS.indexOf(dia);
         const today = new Date();
-        const dayOfWeek = today.getDay();
-        const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        const dayOfWeek = today.getDay(); // 0=Sun,1=Mon,...6=Sat
+        // Days until next Monday: if today is Mon(1) → 7, Tue(2) → 6, ..., Sun(0) → 1
+        const diffToNextMonday = dayOfWeek === 1 ? 7 : dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
         const monday = new Date(today);
-        monday.setDate(today.getDate() + diffToMonday);
+        monday.setDate(today.getDate() + diffToNextMonday);
         monday.setHours(0, 0, 0, 0);
         const slotDate = new Date(monday);
         slotDate.setDate(monday.getDate() + index);
@@ -1289,7 +1291,6 @@ export default function App() {
 
               return n.disponibilidad.includes(slot) &&
                      (!n.fechaExamen || new Date(n.fechaExamen) > slotDate) &&
-                     slotDate >= today &&
                      tracking.estudiantesHorasDia[n.estudiante.id][dia] < 2 &&
                      !tracking.estudianteSlotsOcupados[n.estudiante.id].has(slot) &&
                      profsAvail.length > 0;
