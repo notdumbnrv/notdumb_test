@@ -349,7 +349,8 @@ export default function App() {
   const [selectedClase, setSelectedClase] = useState<{ clase: ClasePlanificada; index: number } | null>(null);
   const [showConfirmGHL, setShowConfirmGHL] = useState(false);
   const [showConfirmDeleteClase, setShowConfirmDeleteClase] = useState<number | null>(null);
-  const [solicitudesSubTab, setSolicitudesSubTab] = useState<'necesitan' | 'no-necesitan'>('necesitan');
+  const [solicitudesSubTab, setSolicitudesSubTab] = useState<'todas' | 'necesitan' | 'no-necesitan'>('todas');
+  const [otroTemaTexto, setOtroTemaTexto] = useState('');
   const [solicitudesSearch, setSolicitudesSearch] = useState('');
   const [editTemaForm, setEditTemaForm] = useState<TemaData | null>(null);
   const [manualGroups, setManualGroups] = useState<{ id: string; name: string; requests: { studentId: string; temaIndex: number }[] }[]>([]);
@@ -880,8 +881,16 @@ export default function App() {
       return;
     }
     if (estudiantes.some(e => e.email === email)) {
-      alert('Ya existe un estudiante con ese email');
+      alert('Ya existe una cuenta con ese email. Inicia sesión en lugar de registrarte.');
       return;
+    }
+    // Also check Supabase students table for existing email
+    if (supabase) {
+      const { data: existing } = await supabase.from('students').select('id').ilike('email', email).maybeSingle();
+      if (existing) {
+        alert('Ya existe una cuenta con ese email. Inicia sesión en lugar de registrarte.');
+        return;
+      }
     }
 
     // Step 1: Create Supabase Auth account
@@ -2490,26 +2499,26 @@ export default function App() {
       </div>
       
       <div className="grid grid-cols-1 gap-4">
-        <Button className="w-full py-6" onClick={() => {
+        <Button className="w-full py-6" onClick={() => setScreen('horario-semanal')}>
+          <Calendar size={20} /> Ver clases de la semana
+        </Button>
+        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-reservas')}>
+          <CheckCircle2 size={20} /> Mis reservas
+        </Button>
+        <Button variant="secondary" className="w-full py-6" onClick={() => {
           setRequestData(INITIAL_REQUEST_DATA);
           setScreen('disponibilidad');
         }}>
-          <Plus size={20} /> Planificar clases
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('perfil')}>
-          <User size={20} /> Mi Perfil
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('horario-semanal')}>
-          <Calendar size={20} /> Ver horario de la semana
+          <Plus size={20} /> Solicitar clases (planificador)
         </Button>
         <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('tienda')}>
           <Settings size={20} /> Compra y créditos
         </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-solicitudes')}>
-          <FileText size={20} /> Mis solicitudes de clases
+        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('perfil')}>
+          <User size={20} /> Mi Perfil
         </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-reservas')}>
-          <CheckCircle2 size={20} /> Mis reservas
+        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-solicitudes')}>
+          <FileText size={20} /> Mis solicitudes
         </Button>
         <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
       </div>
@@ -2864,16 +2873,16 @@ export default function App() {
           {temasDisponibles.map(({ bloque, tema }) => (
             <label key={`${bloque}-${tema}`} className={cn(
               "flex items-center gap-4 p-4 rounded-xl border transition-all cursor-pointer",
-              requestData.temas.includes(tema) 
-                ? "bg-brand-green/10 border-brand-green/50 shadow-[0_0_15px_rgba(0,255,159,0.1)]" 
+              requestData.temas.includes(tema)
+                ? "bg-brand-green/10 border-brand-green/50 shadow-[0_0_15px_rgba(0,255,159,0.1)]"
                 : "bg-white/5 border-white/10 hover:border-white/20"
             )}>
-              <input 
+              <input
                 type="checkbox"
                 checked={requestData.temas.includes(tema)}
                 onChange={(e) => {
-                  const newTemas = e.target.checked 
-                    ? [...requestData.temas, tema]
+                  const newTemas = e.target.checked
+                    ? [...requestData.temas.filter(t => t !== '__otro__'), tema]
                     : requestData.temas.filter(t => t !== tema);
                   setRequestData({ ...requestData, temas: newTemas });
                 }}
@@ -2888,6 +2897,41 @@ export default function App() {
               </div>
             </label>
           ))}
+          {/* Otro tema */}
+          <label className={cn(
+            "flex items-center gap-4 p-4 rounded-xl border transition-all cursor-pointer",
+            requestData.temas.includes('__otro__')
+              ? "bg-brand-green/10 border-brand-green/50 shadow-[0_0_15px_rgba(0,255,159,0.1)]"
+              : "bg-white/5 border-white/10 hover:border-white/20"
+          )}>
+            <input
+              type="checkbox"
+              checked={requestData.temas.includes('__otro__')}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  setRequestData({ ...requestData, temas: ['__otro__'] });
+                } else {
+                  setRequestData({ ...requestData, temas: requestData.temas.filter(t => t !== '__otro__') });
+                  setOtroTemaTexto('');
+                }
+              }}
+              className="w-5 h-5 accent-brand-green rounded-md"
+            />
+            <div className="flex-1">
+              <span className="font-bold block">Otro tema</span>
+              <span className="text-[10px] text-white/40">No está en la lista — escríbelo tú</span>
+            </div>
+          </label>
+          {requestData.temas.includes('__otro__') && (
+            <input
+              type="text"
+              placeholder="Ej: Números complejos, Trigonometría..."
+              value={otroTemaTexto}
+              onChange={e => setOtroTemaTexto(e.target.value)}
+              className="bg-white/10 border border-brand-green/40 rounded-xl px-4 py-3 text-sm outline-none focus:border-brand-green transition-all"
+              autoFocus
+            />
+          )}
         </div>
         <div className="flex gap-4 pt-4">
           <Button variant="secondary" className="flex-1" onClick={() => {
@@ -2902,12 +2946,19 @@ export default function App() {
               setScreen('bloques');
             }
           }}>Atrás</Button>
-          <Button 
-            className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90" 
-            disabled={requestData.temas.length === 0}
+          <Button
+            className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90"
+            disabled={requestData.temas.length === 0 || (requestData.temas.includes('__otro__') && !otroTemaTexto.trim())}
             onClick={() => {
-              setRequestData({ ...requestData, subtemas: [] });
-              setScreen('subtemas');
+              if (requestData.temas.includes('__otro__')) {
+                const temaPersonalizado = otroTemaTexto.trim();
+                setRequestData({ ...requestData, temas: [temaPersonalizado], subtemas: [temaPersonalizado] });
+                setOtroTemaTexto('');
+                setScreen('detalles');
+              } else {
+                setRequestData({ ...requestData, subtemas: [] });
+                setScreen('subtemas');
+              }
             }}
           >
             Continuar <ChevronRight size={18} />
@@ -5817,6 +5868,12 @@ export default function App() {
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex gap-2 p-1 bg-white/5 rounded-xl w-fit">
                       <button
+                        onClick={() => setSolicitudesSubTab('todas')}
+                        className={cn("px-4 py-1.5 rounded-lg text-xs font-bold transition-all", solicitudesSubTab === 'todas' ? "bg-brand-green text-brand-dark" : "text-white/40 hover:text-white")}
+                      >
+                        Todas
+                      </button>
+                      <button
                         onClick={() => setSolicitudesSubTab('necesitan')}
                         className={cn("px-4 py-1.5 rounded-lg text-xs font-bold transition-all", solicitudesSubTab === 'necesitan' ? "bg-brand-green text-brand-dark" : "text-white/40 hover:text-white")}
                       >
@@ -5826,7 +5883,7 @@ export default function App() {
                         onClick={() => setSolicitudesSubTab('no-necesitan')}
                         className={cn("px-4 py-1.5 rounded-lg text-xs font-bold transition-all", solicitudesSubTab === 'no-necesitan' ? "bg-brand-green text-brand-dark" : "text-white/40 hover:text-white")}
                       >
-                        No Necesitan Clase
+                        No Necesitan
                       </button>
                     </div>
                     <div className="relative">
@@ -5907,7 +5964,7 @@ export default function App() {
                   </div>
                 )}
 
-                {/* ── No necesitan / Necesitan ──────────────────────────────── */}
+                {/* ── No necesitan / Necesitan / Todas ─────────────────────── */}
                 {solicitudesSubTab === 'no-necesitan' ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {estudiantes.filter(e => e.noNecesitaClase).map(est => (
@@ -6132,6 +6189,31 @@ export default function App() {
                     })}
                     {estudiantes.filter(e => !e.noNecesitaClase && e.temas.length > 0).length === 0 && (
                       <div className="py-24 text-center text-white/10 italic border border-dashed border-white/10 rounded-3xl">No hay solicitudes activas para mostrar por asignatura.</div>
+                    )}
+                    {solicitudesSubTab === 'todas' && estudiantes.filter(e => e.noNecesitaClase).length > 0 && (
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-4">
+                          <div className="h-px flex-1 bg-white/10"></div>
+                          <h3 className="text-sm font-bold text-white/40 px-4 py-1 bg-white/5 rounded-full border border-white/10">No necesitan clase esta semana</h3>
+                          <div className="h-px flex-1 bg-white/10"></div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {estudiantes.filter(e => e.noNecesitaClase && (!solicitudesSearch || e.nombre.toLowerCase().includes(solicitudesSearch.toLowerCase()))).map(est => (
+                            <Card key={est.id} className="bg-white/5 border-white/5 flex justify-between items-center py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center text-white/40">
+                                  <User size={20} />
+                                </div>
+                                <div>
+                                  <p className="font-bold text-white/90">{est.nombre}</p>
+                                  <p className="text-[10px] text-white/40 uppercase font-bold">{est.curso}</p>
+                                </div>
+                              </div>
+                              <DeleteButton onDelete={() => { const updated = { ...est, noNecesitaClase: false }; setEstudiantes(prev => prev.map(e => e.id === est.id ? updated : e)); }} size={14} />
+                            </Card>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
