@@ -452,7 +452,8 @@ export default function App() {
     fechaExamen: '',
     tiposClase: ['Ejercicios'],
     comentarios: '',
-    archivos: [] as string[]
+    archivos: [] as string[],
+    sinApuntes: false
   };
 
   const [requestData, setRequestData] = useState(INITIAL_REQUEST_DATA);
@@ -2521,6 +2522,16 @@ export default function App() {
         <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-solicitudes')}>
           <FileText size={20} /> Mis solicitudes
         </Button>
+        <Button variant="secondary" className="w-full py-3 border-white/5 text-white/40 hover:text-white/70" onClick={() => {
+          if (window.confirm('¿Confirmas que esta semana no necesitas clase?')) {
+            const updated = { ...estudianteActual!, noNecesitaClase: true, temas: [] };
+            setEstudianteActual(updated);
+            setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
+            alert('Anotado. ¡Hasta la semana que viene!');
+          }
+        }}>
+          Esta semana no necesito clase
+        </Button>
         <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
       </div>
     </div>
@@ -3222,11 +3233,24 @@ export default function App() {
               </div>
             )}
           </div>
+
+          <div className="flex items-center gap-3 p-4 bg-white/5 rounded-2xl border border-white/10 hover:bg-white/10 transition-colors cursor-pointer" onClick={() => setRequestData({...requestData, sinApuntes: !requestData.sinApuntes})}>
+            <div className={cn(
+              "w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all flex-shrink-0",
+              requestData.sinApuntes ? "bg-brand-green border-brand-green" : "border-white/20"
+            )}>
+              {requestData.sinApuntes && <CheckCircle2 size={16} className="text-brand-dark" />}
+            </div>
+            <div>
+              <p className="text-sm font-bold">No tengo apuntes ni fotos del libro</p>
+              <p className="text-[10px] text-white/40">Marca esta casilla si no puedes subir material para que el profesor lo sepa.</p>
+            </div>
+          </div>
         </div>
 
         <div className="flex gap-4 pt-6 border-t border-white/10">
           <Button variant="secondary" className="flex-1" onClick={() => setScreen('subtemas')}>Atrás</Button>
-          <Button 
+          <Button
             className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90 shadow-[0_0_20px_rgba(0,255,159,0.2)]"
             onClick={async () => {
               const urgente = requestData.fechaExamen ? (new Date(requestData.fechaExamen).getTime() - Date.now()) <= 7 * 24 * 60 * 60 * 1000 : false;
@@ -3252,7 +3276,8 @@ export default function App() {
                   urgente,
                   tiposClase: requestData.tiposClase,
                   comentarios: requestData.comentarios,
-                  archivos: requestData.archivos
+                  archivos: requestData.archivos,
+                  sinApuntes: requestData.sinApuntes
                 });
               });
 
