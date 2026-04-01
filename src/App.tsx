@@ -351,6 +351,8 @@ export default function App() {
   const [showConfirmDeleteClase, setShowConfirmDeleteClase] = useState<number | null>(null);
   const [solicitudesSubTab, setSolicitudesSubTab] = useState<'todas' | 'necesitan' | 'no-necesitan'>('todas');
   const [otroTemaTexto, setOtroTemaTexto] = useState('');
+  const [otraAsignaturaTexto, setOtraAsignaturaTexto] = useState('');
+  const [otrosSubtemasMap, setOtrosSubtemasMap] = useState<Record<string, string>>({});
   const [solicitudesSearch, setSolicitudesSearch] = useState('');
   const [editTemaForm, setEditTemaForm] = useState<TemaData | null>(null);
   const [manualGroups, setManualGroups] = useState<{ id: string; name: string; requests: { studentId: string; temaIndex: number }[] }[]>([]);
@@ -2216,10 +2218,17 @@ export default function App() {
         </div>
 
         {clasesEstaSemanAlumno.length === 0 ? (
-          <Card className="text-center py-16">
-            <Calendar size={48} className="text-white/20 mx-auto mb-4" />
-            <p className="text-white/40 text-lg">No hay clases publicadas para esta semana.</p>
-            <p className="text-white/20 text-sm mt-2">Revisa la semana siguiente o consulta con el equipo.</p>
+          <Card className="text-center py-16 space-y-6">
+            <Calendar size={48} className="text-white/20 mx-auto" />
+            <div>
+              <p className="text-white/40 text-lg">No hay clases publicadas para esta semana.</p>
+              <p className="text-white/20 text-sm mt-2">Revisa la semana siguiente o solicita tu clase directamente.</p>
+            </div>
+            {!estudianteActual?.temas?.length && (
+              <Button onClick={() => { setRequestData(INITIAL_REQUEST_DATA); setScreen('disponibilidad'); }}>
+                <Plus size={18} /> Solicitar clase de prueba
+              </Button>
+            )}
           </Card>
         ) : (
           <Card className="p-0 overflow-hidden">
@@ -2484,8 +2493,17 @@ export default function App() {
         <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('tienda')}>
           <Settings size={20} /> Compra y créditos
         </Button>
-        <Button disabled className="w-full py-6 opacity-50 cursor-not-allowed">
-          <Plus size={20} /> Planificador (Solo una clase de prueba)
+        <Button
+          variant="secondary"
+          className="w-full py-6"
+          disabled={!!estudianteActual?.temas?.length}
+          onClick={() => {
+            setRequestData(INITIAL_REQUEST_DATA);
+            setScreen('disponibilidad');
+          }}
+        >
+          <Plus size={20} />
+          {estudianteActual?.temas?.length ? 'Clase de prueba ya solicitada' : 'Solicitar clase de prueba'}
         </Button>
         <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
       </div>
@@ -2776,18 +2794,14 @@ export default function App() {
           <button
             key={asig}
             onClick={() => {
+              setOtraAsignaturaTexto('');
               let cursoKey = estudianteActual?.curso || '';
               if (!TEMARIOS[asig][cursoKey]) {
                 cursoKey = Object.keys(TEMARIOS[asig])[0];
               }
               const bloquesDisponibles = Object.keys(TEMARIOS[asig]?.[cursoKey] || {});
-              
               if (bloquesDisponibles.length === 1) {
-                setRequestData({ 
-                  ...INITIAL_REQUEST_DATA, 
-                  asignatura: asig,
-                  bloques: [bloquesDisponibles[0]]
-                });
+                setRequestData({ ...INITIAL_REQUEST_DATA, asignatura: asig, bloques: [bloquesDisponibles[0]] });
                 setScreen('temas');
               } else {
                 setRequestData({ ...INITIAL_REQUEST_DATA, asignatura: asig });
@@ -2800,6 +2814,44 @@ export default function App() {
             <ChevronRight className="text-white/20 group-hover:text-brand-green transition-colors" />
           </button>
         ))}
+
+        {/* Otra asignatura */}
+        <div className={cn(
+          "rounded-xl border transition-all",
+          otraAsignaturaTexto ? "bg-brand-green/10 border-brand-green/50" : "bg-white/5 border-white/10"
+        )}>
+          <button
+            className="w-full p-4 text-left flex justify-between items-center"
+            onClick={() => setOtraAsignaturaTexto(otraAsignaturaTexto === '' ? ' ' : '')}
+          >
+            <span className="font-semibold">Otra asignatura</span>
+            <ChevronRight className="text-white/20" />
+          </button>
+          {otraAsignaturaTexto !== '' && (
+            <div className="px-4 pb-4 space-y-3">
+              <input
+                type="text"
+                placeholder="Escribe la asignatura..."
+                value={otraAsignaturaTexto.trim()}
+                onChange={e => setOtraAsignaturaTexto(e.target.value)}
+                className="w-full bg-white/10 border border-brand-green/40 rounded-xl px-4 py-3 text-sm outline-none focus:border-brand-green transition-all"
+                autoFocus
+              />
+              <Button
+                className="w-full"
+                disabled={!otraAsignaturaTexto.trim()}
+                onClick={() => {
+                  const asig = otraAsignaturaTexto.trim();
+                  setRequestData({ ...INITIAL_REQUEST_DATA, asignatura: asig, temas: [asig], subtemas: [{ bloque: 'General', tema: asig, subtema: asig }] });
+                  setOtraAsignaturaTexto('');
+                  setScreen('detalles');
+                }}
+              >
+                Continuar con "{otraAsignaturaTexto.trim()}" <ChevronRight size={16} />
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
       <Button variant="secondary" className="w-full" onClick={() => setScreen('disponibilidad')}>Atrás</Button>
     </Card>
@@ -3048,7 +3100,7 @@ export default function App() {
                           ? "bg-brand-green/5 border-brand-green/30 text-white"
                           : "bg-white/5 border-transparent hover:border-white/10 text-white/60"
                       )}>
-                        <input 
+                        <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={(e) => {
@@ -3066,6 +3118,37 @@ export default function App() {
                       </label>
                     );
                   })}
+                  {/* Otro subtema */}
+                  <label className={cn(
+                    "flex items-start gap-3 p-3 rounded-xl text-sm cursor-pointer transition-all border col-span-full",
+                    otrosSubtemasMap[temaNombre] !== undefined
+                      ? "bg-brand-green/5 border-brand-green/30 text-white"
+                      : "bg-white/5 border-transparent hover:border-white/10 text-white/60"
+                  )}>
+                    <input
+                      type="checkbox"
+                      checked={otrosSubtemasMap[temaNombre] !== undefined}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setOtrosSubtemasMap(prev => ({ ...prev, [temaNombre]: '' }));
+                        } else {
+                          setOtrosSubtemasMap(prev => { const n = { ...prev }; delete n[temaNombre]; return n; });
+                        }
+                      }}
+                      className="w-4 h-4 mt-0.5 accent-brand-green"
+                    />
+                    <span className="leading-tight font-medium">Otro subtema</span>
+                  </label>
+                  {otrosSubtemasMap[temaNombre] !== undefined && (
+                    <input
+                      type="text"
+                      placeholder="Escribe el subtema..."
+                      value={otrosSubtemasMap[temaNombre]}
+                      onChange={e => setOtrosSubtemasMap(prev => ({ ...prev, [temaNombre]: e.target.value }))}
+                      className="col-span-full bg-white/10 border border-brand-green/40 rounded-xl px-4 py-2 text-sm outline-none focus:border-brand-green transition-all"
+                      autoFocus
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -3074,12 +3157,26 @@ export default function App() {
 
         <div className="flex gap-4 pt-4 border-t border-white/10">
           <Button variant="secondary" className="flex-1" onClick={() => setScreen('temas')}>Atrás</Button>
-          <Button 
-            className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90 shadow-[0_0_20px_rgba(0,255,159,0.2)]" 
-            disabled={requestData.subtemas.length === 0}
-            onClick={() => setScreen('detalles')}
+          <Button
+            className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90 shadow-[0_0_20px_rgba(0,255,159,0.2)]"
+            disabled={requestData.subtemas.length === 0 && !Object.values(otrosSubtemasMap).some(v => v.trim())}
+            onClick={() => {
+              const extras = Object.entries(otrosSubtemasMap)
+                .filter(([, v]) => v.trim())
+                .map(([tema, subtema]) => {
+                  let bloque = '';
+                  const ck = estudianteActual?.curso && TEMARIOS[requestData.asignatura]?.[estudianteActual.curso] ? estudianteActual.curso : Object.keys(TEMARIOS[requestData.asignatura] || {})[0];
+                  for (const b of Object.keys(TEMARIOS[requestData.asignatura]?.[ck] || {})) {
+                    if (TEMARIOS[requestData.asignatura][ck][b][tema]) { bloque = b; break; }
+                  }
+                  return { bloque: bloque || 'General', tema, subtema: subtema.trim() };
+                });
+              setRequestData(prev => ({ ...prev, subtemas: [...prev.subtemas, ...extras] }));
+              setOtrosSubtemasMap({});
+              setScreen('detalles');
+            }}
           >
-            Confirmar Selección ({requestData.subtemas.length})
+            Confirmar Selección ({requestData.subtemas.length + Object.values(otrosSubtemasMap).filter(v => v.trim()).length})
           </Button>
         </div>
       </Card>
@@ -3248,7 +3345,12 @@ export default function App() {
         </div>
 
         <div className="flex gap-4 pt-6 border-t border-white/10">
-          <Button variant="secondary" className="flex-1" onClick={() => setScreen('subtemas')}>Atrás</Button>
+          <Button variant="secondary" className="flex-1" onClick={() => {
+            const esPersonalizada = !Object.keys(TEMARIOS).includes(requestData.asignatura);
+            if (esPersonalizada) setScreen('asignatura');
+            else if (requestData.temas.includes('__otro__')) setScreen('temas');
+            else setScreen('subtemas');
+          }}>Atrás</Button>
           <Button
             className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90 shadow-[0_0_20px_rgba(0,255,159,0.2)]"
             onClick={async () => {
