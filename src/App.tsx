@@ -625,19 +625,44 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Load all students from Supabase when admin enters the dashboard
+  // Load all students + clases from Supabase when admin enters the dashboard
   useEffect(() => {
     if (screen !== 'dashboard') return;
     databaseService.loadStudentsForAdmin().then(supabaseStudents => {
       if (supabaseStudents.length === 0) return;
       setEstudiantes(prev => {
-        // Supabase is source of truth; keep any localStorage-only entries not yet synced
         const supabaseIds = new Set(supabaseStudents.map(s => s.id));
         const localOnly   = prev.filter(e => !supabaseIds.has(e.id));
-        console.log(`[Admin] Loaded ${supabaseStudents.length} students from Supabase, ${localOnly.length} local-only`);
-        return [...supabaseStudents, ...localOnly];
+        // Merge: if Supabase loaded a student but availability/temas are empty,
+        // fall back to localStorage values (e.g. availability table missing or errored)
+        const merged = supabaseStudents.map(supEst => {
+          const localEst = prev.find(e => e.id === supEst.id);
+          return {
+            ...supEst,
+            disponibilidad: supEst.disponibilidad.length > 0 ? supEst.disponibilidad : (localEst?.disponibilidad ?? []),
+            temas:          supEst.temas.length > 0          ? supEst.temas          : (localEst?.temas ?? []),
+            noNecesitaClase: supEst.noNecesitaClase ?? localEst?.noNecesitaClase ?? false,
+          };
+        });
+        console.log(`[Admin] Loaded ${merged.length} students from Supabase, ${localOnly.length} local-only`);
+        console.log(`[Admin] Students with disponibilidad:`, merged.filter(e => e.disponibilidad.length > 0).map(e => `${e.nombre}: ${e.disponibilidad.length} slots`));
+        return [...merged, ...localOnly];
       });
     });
+    databaseService.loadClasesPublicadas(profesores).then(clases => {
+      if (clases.length > 0) {
+        setClasesPublicadas(clases);
+        console.log(`[Admin] Loaded ${clases.length} clases from Supabase`);
+      }
+    }).catch(console.error);
+  }, [screen]);
+
+  // Load clases publicadas from Supabase when student opens horario or reservas
+  useEffect(() => {
+    if (screen !== 'horario-semanal' && screen !== 'mis-reservas') return;
+    databaseService.loadClasesPublicadas(profesores).then(clases => {
+      if (clases.length > 0) setClasesPublicadas(clases);
+    }).catch(console.error);
   }, [screen]);
 
   // Fetch student's requests (temas + archivos) from Supabase when they open mis-solicitudes
@@ -1166,14 +1191,19 @@ export default function App() {
       if (horasAsignadas < n.horas) {
         let razon = 'Sin disponibilidad compatible';
         const profsDisponibles = profesores.filter(p => materiaMatch(p.materias, n.asignatura));
+        const dispCount = n.estudiante.disponibilidad.length;
         if (profsDisponibles.length === 0) {
           razon = 'No hay profesores para esta asignatura';
+        } else if (dispCount === 0) {
+          razon = 'Alumno sin disponibilidad registrada (0 slots)';
         } else {
           const slotsCompatibles = n.estudiante.disponibilidad.filter((slot: string) =>
             profsDisponibles.some((p: Profesor) => p.disponibilidad.includes(slot))
           );
           if (slotsCompatibles.length === 0) {
-            razon = 'Incompatibilidad horaria Alumno-Profesor';
+            razon = `Incompatibilidad horaria (alumno: ${dispCount} slots, prof sin coincidencias)`;
+          } else {
+            razon = `Sin hueco libre (${slotsCompatibles.length} slots comunes, ya ocupados o límite 2h/día)`;
           }
         }
 
@@ -1193,6 +1223,20 @@ export default function App() {
   const generarPlanificacion = () => {
     const opciones: ClasePlanificada[][] = [];
     const slots = generarTodosLosSlots();
+
+    // Debug: show student data going into planner
+    console.log('[Planner] Alumnos activos:', estudiantes.filter(e => !e.noNecesitaClase).map(e => ({
+      nombre: e.nombre,
+      temas: e.temas.length,
+      disponibilidad: e.disponibilidad.length,
+      slotsEjemplo: e.disponibilidad.slice(0, 3),
+      noNecesitaClase: e.noNecesitaClase,
+    })));
+    console.log('[Planner] Profesores:', profesores.map(p => ({
+      nombre: p.nombre,
+      materias: p.materias,
+      disponibilidad: p.disponibilidad.length,
+    })));
 
     // 1. Preparar necesidades
     const necesidadesBase: any[] = [];
