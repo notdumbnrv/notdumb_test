@@ -1878,14 +1878,13 @@ export default function App() {
           </div>
         </Card>
 
-        <Card 
+        <Card
           className="hover:border-brand-green/50 cursor-pointer transition-all group p-8"
           onClick={() => {
-            const updated = { ...estudianteActual!, tienePrueba: true, noNecesitaClase: false };
+            const updated = { ...estudianteActual!, tienePrueba: false, noNecesitaClase: false };
             setEstudianteActual(updated);
             setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
-            setRequestData(INITIAL_REQUEST_DATA);
-            setScreen('disponibilidad');
+            setScreen('horario-semanal');
           }}
         >
           <div className="space-y-4 text-center">
@@ -1893,7 +1892,7 @@ export default function App() {
               <Calendar size={32} />
             </div>
             <h3 className="text-2xl font-bold">Apuntarme a Horario</h3>
-            <p className="text-sm text-white/40">Solicita tus horas directamente del horario publicado en redes.</p>
+            <p className="text-sm text-white/40">Reserva una plaza directamente en el horario publicado esta semana.</p>
           </div>
         </Card>
       </div>
