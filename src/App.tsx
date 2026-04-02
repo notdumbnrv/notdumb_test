@@ -54,7 +54,9 @@ import {
   RefreshCw,
   Layers,
   HelpCircle,
-  Edit2
+  Edit2,
+  Table as TableIcon,
+  FileQuestion
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -387,7 +389,8 @@ export default function App() {
       { id: 'FAC-002', fecha: '2026-02-01', monto: 120, url: '#', estado: 'pagada' }
     ];
   });
-  const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'planificacion' | 'profesores' | 'exportar'>('planificacion');
+  const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'todas' | 'planificacion' | 'profesores' | 'exportar'>('planificacion');
+  const [todasSearchTerm, setTodasSearchTerm] = useState('');
   const [showAddClienteManual, setShowAddClienteManual] = useState(false);
   const [crmFilters, setCrmFilters] = useState({
     activePack: 'all' as 'all' | 'yes' | 'no',
@@ -4502,6 +4505,7 @@ export default function App() {
       <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10 w-fit">
         {[
           { id: 'solicitudes', label: 'Solicitudes', icon: ClipboardList },
+          { id: 'todas', label: 'Todas', icon: TableIcon },
           { id: 'planificacion', label: 'Planificador', icon: LayoutDashboard },
           { id: 'profesores', label: 'Disponibilidad Profesores', icon: Users2 },
           { id: 'exportar', label: 'Exportar', icon: Download },
@@ -4519,6 +4523,160 @@ export default function App() {
           </button>
         ))}
       </div>
+
+      {planificadorTab === 'todas' && (() => {
+        const todasNecesidades: { estudiante: typeof estudiantes[0]; tema: typeof estudiantes[0]['temas'][0]; temaIdx: number }[] = [];
+        estudiantes.forEach(est => {
+          if (est.noNecesitaClase) return;
+          est.temas.forEach((tema, idx) => {
+            todasNecesidades.push({ estudiante: est, tema, temaIdx: idx });
+          });
+        });
+        const filtered = todasNecesidades.filter(n =>
+          n.estudiante.nombre.toLowerCase().includes(todasSearchTerm.toLowerCase()) ||
+          n.estudiante.email.toLowerCase().includes(todasSearchTerm.toLowerCase())
+        );
+        return (
+          <div className="space-y-4">
+            {/* Header + search */}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-white">Todas las solicitudes</h3>
+                <p className="text-xs text-white/40">{filtered.length} solicitudes de {new Set(filtered.map(n => n.estudiante.id)).size} alumnos</p>
+              </div>
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+                <input
+                  type="text"
+                  placeholder="Buscar alumno..."
+                  value={todasSearchTerm}
+                  onChange={e => setTodasSearchTerm(e.target.value)}
+                  className="pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder-white/20 focus:outline-none focus:border-brand-green/50 w-64"
+                />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="overflow-x-auto rounded-xl border border-white/10">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 bg-white/5">
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Alumno</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Curso</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Asignatura</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Tema</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Horas</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Apuntes</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Estado</th>
+                    <th className="text-left px-4 py-3 text-[10px] font-bold text-white/40 uppercase tracking-wider">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-8 text-center text-white/30 text-sm">
+                        {todasSearchTerm ? 'No hay resultados para esa búsqueda' : 'No hay solicitudes registradas'}
+                      </td>
+                    </tr>
+                  ) : filtered.map((n, i) => {
+                    const tieneApuntes = n.tema.archivos && n.tema.archivos.length > 0;
+                    const sinApuntes = n.tema.sinApuntes;
+                    return (
+                      <tr key={`${n.estudiante.id}-${n.temaIdx}-${i}`} className="hover:bg-white/3 transition-colors">
+                        {/* Alumno */}
+                        <td className="px-4 py-3">
+                          <div>
+                            <p className="font-semibold text-white text-sm">{n.estudiante.nombre}</p>
+                            <p className="text-xs text-white/30">{n.estudiante.email}</p>
+                          </div>
+                        </td>
+                        {/* Curso */}
+                        <td className="px-4 py-3">
+                          <span className="text-xs text-white/60">{n.tema.curso || n.estudiante.curso}</span>
+                        </td>
+                        {/* Asignatura */}
+                        <td className="px-4 py-3">
+                          <span className="text-xs font-semibold text-brand-green">{n.tema.asignatura}</span>
+                        </td>
+                        {/* Tema */}
+                        <td className="px-4 py-3">
+                          <div>
+                            <p className="text-xs text-white/80">{n.tema.tema}</p>
+                            {n.tema.subtemas.length > 0 && (
+                              <p className="text-[10px] text-white/30 mt-0.5">{n.tema.subtemas.slice(0, 2).join(', ')}{n.tema.subtemas.length > 2 ? ` +${n.tema.subtemas.length - 2}` : ''}</p>
+                            )}
+                          </div>
+                        </td>
+                        {/* Horas */}
+                        <td className="px-4 py-3">
+                          <span className="text-xs text-white/70">{n.tema.horas}h</span>
+                        </td>
+                        {/* Apuntes */}
+                        <td className="px-4 py-3">
+                          {tieneApuntes ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-2 py-1 rounded-full">
+                              <FileText size={10} />
+                              {n.tema.archivos.length} archivo{n.tema.archivos.length > 1 ? 's' : ''}
+                            </span>
+                          ) : sinApuntes ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded-full">
+                              <FileQuestion size={10} />
+                              Sin apuntes
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-white/20">—</span>
+                          )}
+                        </td>
+                        {/* Estado */}
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {n.tema.urgente && (
+                              <span className="text-[10px] font-bold text-orange-400 bg-orange-400/10 px-2 py-0.5 rounded-full">URGENTE</span>
+                            )}
+                            {n.tema.marcadoDudoso && (
+                              <span className="text-[10px] font-bold text-yellow-400 bg-yellow-400/10 px-2 py-0.5 rounded-full">DUDOSO</span>
+                            )}
+                            {!n.tema.urgente && !n.tema.marcadoDudoso && (
+                              <span className="text-[10px] text-white/20">Normal</span>
+                            )}
+                          </div>
+                        </td>
+                        {/* Acciones */}
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            {n.estudiante.telefono && (
+                              <a
+                                href={`https://wa.me/${n.estudiante.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${n.estudiante.nombre}! Te escribimos desde NotDumb sobre tu solicitud de ${n.tema.asignatura}.`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-colors"
+                                title="WhatsApp"
+                              >
+                                <MessageCircle size={13} />
+                              </a>
+                            )}
+                            <button
+                              onClick={() => {
+                                setSelectedStudentId(n.estudiante.id);
+                                setAdminTab('ficha-alumno');
+                                setStudentDetailTab('info');
+                              }}
+                              className="p-1.5 rounded-lg bg-white/5 text-white/40 hover:bg-white/10 hover:text-white transition-colors"
+                              title="Ver ficha"
+                            >
+                              <User size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       {planificadorTab === 'solicitudes' && (
         <div className="space-y-8">
