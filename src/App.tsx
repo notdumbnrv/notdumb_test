@@ -952,7 +952,7 @@ export default function App() {
       tienePrueba: false,
       fechaRegistro: new Date().toISOString(),
       rol: 'alumno_prueba',
-      creditos: 0,
+      creditos: 1,
       reservas: []
     };
 
