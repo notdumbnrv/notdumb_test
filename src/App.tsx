@@ -387,7 +387,7 @@ export default function App() {
       { id: 'FAC-002', fecha: '2026-02-01', monto: 120, url: '#', estado: 'pagada' }
     ];
   });
-  const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'planificacion' | 'profesores' | 'exportar'>('solicitudes');
+  const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'planificacion' | 'profesores' | 'exportar'>('planificacion');
   const [showAddClienteManual, setShowAddClienteManual] = useState(false);
   const [crmFilters, setCrmFilters] = useState({
     activePack: 'all' as 'all' | 'yes' | 'no',
@@ -4521,11 +4521,8 @@ export default function App() {
       </div>
 
       {planificadorTab === 'solicitudes' && (
-        <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xl font-bold">Resumen de Solicitudes</h3>
-            <Button variant="secondary" onClick={() => setAdminTab('solicitudes')}>Ver solicitudes detalladas</Button>
-          </div>
+        <div className="space-y-8">
+          {/* Contadores */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Card className="bg-white/5 border-white/10 p-4">
               <p className="text-[10px] text-white/40 uppercase font-bold mb-1">Total Alumnos</p>
@@ -4533,38 +4530,114 @@ export default function App() {
             </Card>
             <Card className="bg-white/5 border-white/10 p-4">
               <p className="text-[10px] text-brand-green uppercase font-bold mb-1">Han solicitado</p>
-              <p className="text-2xl font-bold text-brand-green">
-                {estudiantes.filter(e => e.temas.length > 0 && !e.noNecesitaClase).length}
-              </p>
+              <p className="text-2xl font-bold text-brand-green">{estudiantes.filter(e => e.temas.length > 0 && !e.noNecesitaClase).length}</p>
             </Card>
             <Card className="bg-white/5 border-white/10 p-4">
               <p className="text-[10px] text-blue-400 uppercase font-bold mb-1">No necesitan</p>
-              <p className="text-2xl font-bold text-blue-400">
-                {estudiantes.filter(e => e.noNecesitaClase).length}
-              </p>
+              <p className="text-2xl font-bold text-blue-400">{estudiantes.filter(e => e.noNecesitaClase).length}</p>
             </Card>
             <Card className="bg-white/5 border-white/10 p-4">
               <p className="text-[10px] text-red-400 uppercase font-bold mb-1">Faltan por responder</p>
-              <p className="text-2xl font-bold text-red-400">
-                {estudiantes.filter(e => e.temas.length === 0 && !e.noNecesitaClase).length}
-              </p>
+              <p className="text-2xl font-bold text-red-400">{estudiantes.filter(e => e.temas.length === 0 && !e.noNecesitaClase).length}</p>
             </Card>
           </div>
-          <Card>
-            <h4 className="font-bold mb-4">Desglose por Asignatura</h4>
-            <div className="space-y-4">
-              {ASIGNATURAS.map(asig => {
-                const horas = estudiantes.reduce((acc, est) => acc + est.temas.filter(t => t.asignatura === asig).reduce((tAcc, t) => tAcc + t.horas, 0), 0);
-                if (horas === 0) return null;
-                return (
-                  <div key={asig} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
-                    <span className="font-bold">{asig}</span>
-                    <span className="text-brand-green font-bold">{horas}h</span>
+
+          {/* Cards de solicitudes por asignatura */}
+          <div className="space-y-12">
+            {Object.keys(TEMARIOS).map(asignatura => {
+              const solicitudesAsignatura = estudiantes.flatMap(est =>
+                est.temas.map((t, i) => ({ est, tema: t, index: i }))
+                  .filter(item => item.tema.asignatura === asignatura && !item.est.noNecesitaClase)
+              ).sort((a, b) => (b.tema.prioridad || 0) - (a.tema.prioridad || 0) || a.tema.tema.localeCompare(b.tema.tema));
+
+              if (solicitudesAsignatura.length === 0) return null;
+              const bach1 = solicitudesAsignatura.filter(s => s.est.curso === '1º Bachillerato');
+              const bach2 = solicitudesAsignatura.filter(s => s.est.curso === '2º Bachillerato / Selectividad' || s.est.curso === '2º Bachillerato' || s.est.curso === 'Selectividad');
+
+              return (
+                <div key={asignatura} className="space-y-6">
+                  <div className="flex items-center gap-4">
+                    <div className="h-px flex-1 bg-white/10"></div>
+                    <h3 className="text-xl font-bold text-brand-green px-4 py-1 bg-brand-green/10 rounded-full border border-brand-green/20">{asignatura}</h3>
+                    <div className="h-px flex-1 bg-white/10"></div>
                   </div>
-                );
-              })}
-            </div>
-          </Card>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {[{ label: '1º Bachillerato', items: bach1 }, { label: '2º Bachillerato / Selectividad', items: bach2 }].map(({ label, items }) => (
+                      <div key={label} className="space-y-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="text-xs font-bold text-white/40 uppercase tracking-widest">{label}</h4>
+                          <span className="text-[10px] bg-white/5 px-2 py-0.5 rounded text-white/40">{items.length} solicitudes</span>
+                        </div>
+                        <div className="space-y-3">
+                          {items.map(({ est, tema, index }) => {
+                            const requestId = `planner-${est.id}-${index}`;
+                            const isExpanded = expandedRequest === requestId;
+                            return (
+                              <Card key={requestId}
+                                className={cn("relative group transition-all cursor-pointer hover:border-white/20",
+                                  tema.urgente && "border-red-500/30 bg-red-500/5",
+                                  tema.marcadoDudoso && "border-amber-500/30 bg-amber-500/5"
+                                )}
+                              >
+                                <div className="flex justify-between items-start">
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-bold text-sm">{est.nombre}</span>
+                                      {tema.urgente && <span className="text-[8px] bg-red-500 text-white px-1.5 py-0.5 rounded-full font-bold">URGENTE</span>}
+                                      {tema.marcadoDudoso && <span className="text-[8px] bg-amber-500 text-brand-dark px-1.5 py-0.5 rounded-full font-bold">DUDOSO</span>}
+                                    </div>
+                                    <p className="text-xs font-medium text-white/90">{tema.tema}</p>
+                                    <p className="text-[10px] text-white/40 line-clamp-1">{tema.subtemas.join(', ')}</p>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-bold text-brand-green text-sm mr-2">{tema.horas}h</p>
+                                    <Button variant="secondary" className="p-1 h-8 w-8" onClick={() => setExpandedRequest(isExpanded ? null : requestId)}>
+                                      <ChevronRight size={14} className={cn("transition-transform", isExpanded ? "rotate-90" : "")} />
+                                    </Button>
+                                  </div>
+                                </div>
+                                {isExpanded && (
+                                  <div className="mt-4 pt-4 border-t border-white/5 space-y-3">
+                                    <div className="grid grid-cols-2 gap-4 text-[10px]">
+                                      <div><p className="text-white/40 uppercase font-bold mb-1">Tipos:</p><p className="text-white/80">{tema.tiposClase.join(', ')}</p></div>
+                                      {tema.fechaExamen && <div><p className="text-white/40 uppercase font-bold mb-1">Examen:</p><p className="text-red-400 font-bold">{tema.fechaExamen}</p></div>}
+                                    </div>
+                                    <div>
+                                      <p className="text-white/40 uppercase font-bold mb-2 text-[10px]">Disponibilidad:</p>
+                                      <div className="grid grid-cols-5 gap-0.5">
+                                        {DIAS.map(dia => (
+                                          <div key={dia} className="space-y-0.5">
+                                            <p className="text-[8px] text-center text-white/20 uppercase font-bold">{dia.slice(0, 2)}</p>
+                                            {HORAS.map(hora => {
+                                              const slot = `${dia}-${hora}`;
+                                              return <div key={slot} className={cn("h-1.5 rounded-[1px]", est.disponibilidad.includes(slot) ? "bg-brand-green/40" : "bg-white/5")} />;
+                                            })}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                    {tema.comentarios && <p className="bg-white/5 p-2 rounded-lg italic text-[10px] text-white/60">"{tema.comentarios}"</p>}
+                                    <div className="flex justify-between items-center pt-1">
+                                      <p className="text-[10px] text-white/40">{est.email} · {est.telefono}</p>
+                                      <DeleteButton onDelete={() => eliminarSolicitud(est.id, index)} size={12} className="h-7 w-7 p-0" />
+                                    </div>
+                                  </div>
+                                )}
+                              </Card>
+                            );
+                          })}
+                          {items.length === 0 && <div className="py-6 text-center text-white/10 italic text-xs border border-dashed border-white/10 rounded-2xl">Sin solicitudes</div>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {estudiantes.filter(e => e.temas.length > 0 && !e.noNecesitaClase).length === 0 && (
+              <div className="py-16 text-center text-white/20 italic">No hay solicitudes activas esta semana.</div>
+            )}
+          </div>
         </div>
       )}
 
