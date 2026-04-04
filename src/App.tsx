@@ -2461,37 +2461,52 @@ export default function App() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {CREDIT_PACKS.map((pack, i) => (
-          <Card key={pack.id} className={cn("relative flex flex-col items-center text-center p-8", i === 2 && "border-brand-green shadow-[0_0_30px_rgba(72,237,131,0.1)]")}>
-            {i === 2 && (
-              <span className="absolute -top-3 bg-brand-green text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                Mejor Valor
-              </span>
-            )}
-            <h3 className="text-xl font-bold mb-2">{pack.nombre}</h3>
-            <div className="text-4xl font-bold text-brand-green mb-1">{pack.precio}€</div>
-            <div className="text-sm text-white/40 mb-4">
-              {pack.creditos === -1 ? 'Clases ilimitadas' : `${pack.creditos} horas de clase`}
-            </div>
-            <p className="text-white/60 text-sm mb-8 flex-1">{pack.descripcion}</p>
-            <Button
-              className="w-full"
-              onClick={async () => {
-                if (!estudianteActual) return;
-                localStorage.setItem('stripe_pending_student_id', String(estudianteActual.id));
-                localStorage.setItem('stripe_pending_pack', JSON.stringify(pack));
-                try {
-                  await redirectToCheckout(pack, estudianteActual.id, estudianteActual.stripe_customer_id);
-                } catch {
-                  localStorage.removeItem('stripe_pending_student_id');
-                  alert('Error al conectar con Stripe. Inténtalo de nuevo.');
-                }
-              }}
-            >
-              Comprar por {pack.precio}€
-            </Button>
-          </Card>
-        ))}
+        {CREDIT_PACKS.map((pack, i) => {
+          const planImg = i === 0 ? '/plan-basico.png' : i === 1 ? '/plan-pro.png' : '/plan-premium.png';
+          const isPopular = i === 1;
+          const isBest = i === 2;
+          return (
+            <Card key={pack.id} className={cn(
+              "relative flex flex-col items-center text-center p-8",
+              isPopular && "border-brand-green shadow-[0_0_30px_rgba(72,237,131,0.1)]",
+              isBest && "border-yellow-400/40 shadow-[0_0_30px_rgba(250,204,21,0.08)]"
+            )}>
+              {isPopular && (
+                <span className="absolute -top-3 bg-brand-green text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                  Más Popular
+                </span>
+              )}
+              {isBest && (
+                <span className="absolute -top-3 bg-yellow-400 text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                  Mejor Valor
+                </span>
+              )}
+              <img src={planImg} alt={pack.nombre} className="w-20 h-20 mb-4 object-contain" />
+              <h3 className="text-xl font-bold mb-2">{pack.nombre}</h3>
+              <div className="text-4xl font-bold text-brand-green mb-1">{pack.precio}€</div>
+              <div className="text-sm text-white/40 mb-4">
+                {pack.creditos === -1 ? 'Clases ilimitadas' : `${pack.creditos} horas de clase`}
+              </div>
+              <p className="text-white/60 text-sm mb-8 flex-1">{pack.descripcion}</p>
+              <Button
+                className={cn("w-full", isBest && "bg-yellow-400 text-brand-dark hover:bg-yellow-300")}
+                onClick={async () => {
+                  if (!estudianteActual) return;
+                  localStorage.setItem('stripe_pending_student_id', String(estudianteActual.id));
+                  localStorage.setItem('stripe_pending_pack', JSON.stringify(pack));
+                  try {
+                    await redirectToCheckout(pack, estudianteActual.id, estudianteActual.stripe_customer_id);
+                  } catch {
+                    localStorage.removeItem('stripe_pending_student_id');
+                    alert('Error al conectar con Stripe. Inténtalo de nuevo.');
+                  }
+                }}
+              >
+                Comprar por {pack.precio}€
+              </Button>
+            </Card>
+          );
+        })}
       </div>
 
       {estudianteActual?.historialCompras && estudianteActual.historialCompras.length > 0 && (
