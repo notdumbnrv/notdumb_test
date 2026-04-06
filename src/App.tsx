@@ -665,8 +665,9 @@ export default function App() {
   // Load clases publicadas from Supabase when student opens horario or reservas
   useEffect(() => {
     if (screen !== 'horario-semanal' && screen !== 'mis-reservas') return;
+    if (!supabase) return; // No Supabase configured — keep localStorage data
     databaseService.loadClasesPublicadas(profesores).then(clases => {
-      if (clases.length > 0) setClasesPublicadas(clases);
+      setClasesPublicadas(clases); // Always trust Supabase when configured (even if empty)
     }).catch(console.error);
   }, [screen]);
 
