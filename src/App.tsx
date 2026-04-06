@@ -1385,6 +1385,7 @@ export default function App() {
                   tracking.estudianteSlotsOcupados[n.estudiante.id] = new Set();
                 }
                 return n.id !== targetNeed.id &&
+                       n.estudiante.id !== targetNeed.estudiante.id &&
                        n.horas > 0 &&
                        n.manualGroupId === targetNeed.manualGroupId &&
                        n.disponibilidad.includes(slot) &&
@@ -1400,6 +1401,7 @@ export default function App() {
                   tracking.estudianteSlotsOcupados[n.estudiante.id] = new Set();
                 }
                 return n.id !== targetNeed.id &&
+                       n.estudiante.id !== targetNeed.estudiante.id &&
                        n.horas > 0 &&
                        !n.marcadoDudoso &&
                        (!targetNeed.conflictGroupId || n.conflictGroupId !== targetNeed.conflictGroupId) &&
@@ -2032,130 +2034,232 @@ export default function App() {
     </Card>
   );
 
-  const renderPerfil = () => (
-    <div className="max-w-2xl mx-auto space-y-8">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-bold">Mi Perfil</h2>
-        <Button variant="secondary" onClick={() => setScreen(estudianteActual?.rol === 'alumno_prueba' ? 'menu-alumno-prueba' : 'menu-alumno-recurrente')}>
-          <ChevronLeft size={20} /> Volver
-        </Button>
-      </div>
-      
-      <Card className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Input label="Nombre Completo" value={estudianteActual?.nombre} disabled />
-          <Input label="Email" value={estudianteActual?.email} disabled />
-          <Input label="Teléfono" value={estudianteActual?.telefono} disabled />
-          <Input label="Curso" value={estudianteActual?.curso} disabled />
-          <Input label="Comunidad" value={estudianteActual?.comunidad} disabled />
-          <Input label="Créditos Disponibles" value={estudianteActual?.creditos} disabled />
-        </div>
-        <div className="pt-6 border-t border-white/10">
-          <h3 className="text-lg font-bold mb-4">Datos del Tutor</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Input label="Nombre Tutor" value={estudianteActual?.tutorNombre || 'N/A'} disabled />
-            <Input label="Email Tutor" value={estudianteActual?.tutorEmail || 'N/A'} disabled />
+  const renderPerfil = () => {
+    const [editMode, setEditMode] = React.useState(false);
+    const [perfilData, setPerfilData] = React.useState({
+      nombre: estudianteActual?.nombre || '',
+      apellidos: estudianteActual?.apellidos || '',
+      telefono: estudianteActual?.telefono || '',
+      provincia: estudianteActual?.provincia || '',
+      ciudad: estudianteActual?.ciudad || '',
+      instituto: estudianteActual?.instituto || '',
+      tutorNombre: estudianteActual?.tutorNombre || '',
+      tutorEmail: estudianteActual?.tutorEmail || '',
+      tutorEmail2: estudianteActual?.tutorEmail2 || '',
+      tutorTelefono: estudianteActual?.tutorTelefono || '',
+    });
+
+    const guardarPerfil = () => {
+      if (!estudianteActual) return;
+      const updated = { ...estudianteActual, ...perfilData };
+      setEstudianteActual(updated);
+      setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
+      databaseService.saveStudent(updated).catch(console.error);
+      setEditMode(false);
+    };
+
+    return (
+      <div className="max-w-2xl mx-auto space-y-8">
+        <div className="flex items-center justify-between">
+          <h2 className="text-3xl font-bold">Mi Perfil</h2>
+          <div className="flex gap-2">
+            {editMode ? (
+              <>
+                <Button onClick={guardarPerfil} className="text-sm">Guardar cambios</Button>
+                <Button variant="secondary" onClick={() => setEditMode(false)} className="text-sm">Cancelar</Button>
+              </>
+            ) : (
+              <Button variant="secondary" onClick={() => setEditMode(true)} className="text-sm">
+                <Edit2 size={14} /> Editar
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setScreen(estudianteActual?.rol === 'alumno_prueba' ? 'menu-alumno-prueba' : 'menu-alumno-recurrente')}>
+              <ChevronLeft size={20} /> Volver
+            </Button>
           </div>
         </div>
-      </Card>
 
-      {(() => {
-        const temasConArchivos = (estudianteActual?.temas || []).filter(t => t.archivos && t.archivos.length > 0);
-        if (temasConArchivos.length === 0) return null;
-        return (
-          <Card className="space-y-5">
-            <h3 className="text-lg font-bold flex items-center gap-2">
-              <BookOpen className="text-brand-green" size={20} /> Mis Apuntes
-            </h3>
-            <div className="space-y-4">
-              {temasConArchivos.map((tema, ti) => (
-                <div key={ti} className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-3">
-                  <div>
-                    <p className="text-xs font-bold text-brand-green uppercase tracking-wider">{tema.asignatura}</p>
-                    <p className="text-sm font-bold text-white/90">{tema.tema}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(tema.archivos as string[]).map((path: string, fi: number) => (
-                      <div key={fi} className="flex items-center gap-1">
-                        <FileLink path={path} index={fi} />
-                        <button
-                          className="text-red-400/60 hover:text-red-400 transition-colors ml-1"
-                          title="Eliminar apunte"
-                          onClick={() => eliminarArchivo(estudianteActual!.id, tema.asignatura, tema.tema, path)}
-                        >
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+        <Card className="space-y-6">
+          <div className="flex items-center justify-between pb-2 border-b border-white/10">
+            <h3 className="font-bold text-white/80">Datos personales</h3>
+            <div className="flex items-center gap-2 text-xs text-white/30">
+              <span className="bg-brand-green/10 text-brand-green px-2 py-0.5 rounded-full font-bold">{estudianteActual?.creditos === 999 ? 'Ilimitado' : `${estudianteActual?.creditos || 0} créditos`}</span>
+              <span>{estudianteActual?.curso}</span>
             </div>
-          </Card>
-        );
-      })()}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {editMode ? (
+              <>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Nombre</label>
+                  <input value={perfilData.nombre} onChange={e => setPerfilData(p => ({ ...p, nombre: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Apellidos</label>
+                  <input value={perfilData.apellidos} onChange={e => setPerfilData(p => ({ ...p, apellidos: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Teléfono</label>
+                  <input value={perfilData.telefono} onChange={e => setPerfilData(p => ({ ...p, telefono: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Provincia</label>
+                  <input value={perfilData.provincia} onChange={e => setPerfilData(p => ({ ...p, provincia: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Ciudad</label>
+                  <input value={perfilData.ciudad} onChange={e => setPerfilData(p => ({ ...p, ciudad: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Instituto / Centro educativo</label>
+                  <input value={perfilData.instituto} onChange={e => setPerfilData(p => ({ ...p, instituto: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
+              </>
+            ) : (
+              <>
+                <div><p className="text-xs text-white/30 mb-0.5">Nombre</p><p className="text-sm font-semibold">{estudianteActual?.nombre} {estudianteActual?.apellidos}</p></div>
+                <div><p className="text-xs text-white/30 mb-0.5">Email</p><p className="text-sm">{estudianteActual?.email}</p></div>
+                <div><p className="text-xs text-white/30 mb-0.5">Teléfono</p><p className="text-sm">{estudianteActual?.telefono || '—'}</p></div>
+                <div><p className="text-xs text-white/30 mb-0.5">Comunidad</p><p className="text-sm">{estudianteActual?.comunidad}</p></div>
+                <div><p className="text-xs text-white/30 mb-0.5">Provincia / Ciudad</p><p className="text-sm">{[estudianteActual?.provincia, estudianteActual?.ciudad].filter(Boolean).join(', ') || '—'}</p></div>
+                <div><p className="text-xs text-white/30 mb-0.5">Instituto</p><p className="text-sm">{estudianteActual?.instituto || '—'}</p></div>
+              </>
+            )}
+          </div>
 
-      {(facturasAlumnoLoading || facturasAlumno.length > 0) && (
-        <Card className="space-y-4">
-          <h3 className="text-lg font-bold flex items-center gap-2">
-            <FileText className="text-brand-green" size={20} /> Mis Facturas
-          </h3>
-
-          {facturasAlumnoLoading ? (
-            <p className="text-sm text-white/40 py-4 text-center">Cargando facturas...</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-white/10">
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Nº Factura</th>
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Fecha</th>
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Pack</th>
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Importe</th>
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Estado</th>
-                    <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20 text-right">Descargar</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {facturasAlumno.map((fac) => (
-                    <tr key={fac.id} className="border-b border-white/5">
-                      <td className="p-3 text-sm font-bold">{fac.id}</td>
-                      <td className="p-3 text-sm">{new Date(fac.fecha).toLocaleDateString('es-ES')}</td>
-                      <td className="p-3 text-sm text-white/60">{fac.descripcion_pack ?? '—'}</td>
-                      <td className="p-3 text-sm font-bold text-brand-green">{fac.monto}€</td>
-                      <td className="p-3 text-sm">
-                        <span className={cn(
-                          'text-xs px-2 py-1 rounded-full',
-                          fac.estado === 'pagada' ? 'bg-green-500/20 text-green-400' :
-                          fac.estado === 'error'  ? 'bg-red-500/20 text-red-400' :
-                          'bg-yellow-500/20 text-yellow-400'
-                        )}>
-                          {fac.estado}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right">
-                        {fac.url ? (
-                          <a href={fac.url} target="_blank" rel="noopener noreferrer">
-                            <Button variant="secondary" size="sm" className="p-2 h-8 w-8">
-                              <Download size={14} />
-                            </Button>
-                          </a>
-                        ) : (
-                          <Button variant="secondary" size="sm" className="p-2 h-8 w-8 opacity-30 cursor-not-allowed" disabled>
-                            <Download size={14} />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {(estudianteActual?.tutorNombre || estudianteActual?.menorEdad || editMode) && (
+            <div className="pt-4 border-t border-white/10">
+              <h3 className="text-sm font-bold text-white/60 mb-3">Datos del Tutor / Familia</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {editMode ? (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-xs text-white/40">Nombre tutor/a</label>
+                      <input value={perfilData.tutorNombre} onChange={e => setPerfilData(p => ({ ...p, tutorNombre: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-white/40">Email tutor/a</label>
+                      <input value={perfilData.tutorEmail} onChange={e => setPerfilData(p => ({ ...p, tutorEmail: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-white/40">Email tutor/a (2º — opcional)</label>
+                      <input value={perfilData.tutorEmail2} onChange={e => setPerfilData(p => ({ ...p, tutorEmail2: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" placeholder="Para padres divorciados" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-white/40">Teléfono tutor/a (WhatsApp)</label>
+                      <input value={perfilData.tutorTelefono} onChange={e => setPerfilData(p => ({ ...p, tutorTelefono: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div><p className="text-xs text-white/30 mb-0.5">Nombre tutor/a</p><p className="text-sm">{estudianteActual?.tutorNombre || '—'}</p></div>
+                    <div><p className="text-xs text-white/30 mb-0.5">Email tutor/a</p><p className="text-sm">{estudianteActual?.tutorEmail || '—'}</p></div>
+                    {estudianteActual?.tutorEmail2 && <div><p className="text-xs text-white/30 mb-0.5">Email tutor/a 2</p><p className="text-sm">{estudianteActual.tutorEmail2}</p></div>}
+                    {estudianteActual?.tutorTelefono && <div><p className="text-xs text-white/30 mb-0.5">Tel. tutor/a</p><p className="text-sm">{estudianteActual.tutorTelefono}</p></div>}
+                  </>
+                )}
+              </div>
             </div>
           )}
         </Card>
-      )}
-    </div>
-  );
+
+        {(() => {
+          const temasConArchivos = (estudianteActual?.temas || []).filter(t => t.archivos && t.archivos.length > 0);
+          if (temasConArchivos.length === 0) return null;
+          return (
+            <Card className="space-y-5">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <BookOpen className="text-brand-green" size={20} /> Mis Apuntes
+              </h3>
+              <div className="space-y-4">
+                {temasConArchivos.map((tema, ti) => (
+                  <div key={ti} className="p-4 bg-white/5 rounded-2xl border border-white/10 space-y-3">
+                    <div>
+                      <p className="text-xs font-bold text-brand-green uppercase tracking-wider">{tema.asignatura}</p>
+                      <p className="text-sm font-bold text-white/90">{tema.tema}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(tema.archivos as string[]).map((path: string, fi: number) => (
+                        <div key={fi} className="flex items-center gap-1">
+                          <FileLink path={path} index={fi} />
+                          <button
+                            className="text-red-400/60 hover:text-red-400 transition-colors ml-1"
+                            title="Eliminar apunte"
+                            onClick={() => eliminarArchivo(estudianteActual!.id, tema.asignatura, tema.tema, path)}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          );
+        })()}
+
+        {(facturasAlumnoLoading || facturasAlumno.length > 0) && (
+          <Card className="space-y-4">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <FileText className="text-brand-green" size={20} /> Mis Facturas
+            </h3>
+            {facturasAlumnoLoading ? (
+              <p className="text-sm text-white/40 py-4 text-center">Cargando facturas...</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10">
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Nº Factura</th>
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Fecha</th>
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Pack</th>
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Importe</th>
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20">Estado</th>
+                      <th className="p-3 text-[10px] font-black uppercase tracking-widest text-white/20 text-right">Descargar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {facturasAlumno.map((fac) => (
+                      <tr key={fac.id} className="border-b border-white/5">
+                        <td className="p-3 text-sm font-bold">{fac.id}</td>
+                        <td className="p-3 text-sm">{new Date(fac.fecha).toLocaleDateString('es-ES')}</td>
+                        <td className="p-3 text-sm text-white/60">{fac.descripcion_pack ?? '—'}</td>
+                        <td className="p-3 text-sm font-bold text-brand-green">{fac.monto}€</td>
+                        <td className="p-3 text-sm">
+                          <span className={cn(
+                            'text-xs px-2 py-1 rounded-full',
+                            fac.estado === 'pagada' ? 'bg-green-500/20 text-green-400' :
+                            fac.estado === 'error'  ? 'bg-red-500/20 text-red-400' :
+                            'bg-yellow-500/20 text-yellow-400'
+                          )}>
+                            {fac.estado}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          {fac.url ? (
+                            <a href={fac.url} target="_blank" rel="noopener noreferrer">
+                              <Button variant="secondary" size="sm" className="p-2 h-8 w-8">
+                                <Download size={14} />
+                              </Button>
+                            </a>
+                          ) : (
+                            <Button variant="secondary" size="sm" className="p-2 h-8 w-8 opacity-30 cursor-not-allowed" disabled>
+                              <Download size={14} />
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+    );
+  };
 
   const renderMisSolicitudes = () => (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -2364,7 +2468,7 @@ export default function App() {
       <div className="max-w-4xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <h2 className="text-3xl font-bold">Mis Reservas</h2>
-          <Button variant="secondary" onClick={() => setScreen('menu-alumno-recurrente')}>
+          <Button variant="secondary" onClick={() => setScreen(estudianteActual?.rol === 'alumno_prueba' ? 'menu-alumno-prueba' : 'menu-alumno-recurrente')}>
             <ChevronLeft size={20} /> Volver
           </Button>
         </div>
@@ -2551,6 +2655,9 @@ export default function App() {
         </Button>
         <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('horario-semanal')}>
           <Calendar size={20} /> Ver clases de la semana para reservar
+        </Button>
+        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-reservas')}>
+          <CheckCircle2 size={20} /> Mis reservas
         </Button>
         <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('tienda')}>
           <Settings size={20} /> Compra y créditos
@@ -3725,7 +3832,12 @@ export default function App() {
               </div>
             </div>
             <div className="flex gap-2 pt-2">
-              <Button className="flex-1 py-2 text-xs bg-amber-500 text-black hover:bg-amber-600">Convertir a Cliente</Button>
+              <Button className="flex-1 py-2 text-xs bg-amber-500 text-black hover:bg-amber-600" onClick={() => {
+                if (!window.confirm(`¿Convertir a ${est.nombre} en alumno recurrente?`)) return;
+                const updated = { ...est, tienePrueba: false, rol: 'alumno_recurrente' as const, esNuevo: false };
+                setEstudiantes(prev => prev.map(e => e.id === est.id ? updated : e));
+                databaseService.saveStudent(updated).catch(console.error);
+              }}>Convertir a Cliente</Button>
               <Button variant="secondary" className="flex-1 py-2 text-xs">Agendar Llamada</Button>
             </div>
           </Card>
@@ -4665,7 +4777,18 @@ export default function App() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-1.5 rounded-lg bg-green-500/10 text-green-400 hover:bg-green-500/20 transition-colors"
-                                title="WhatsApp"
+                                title={`WhatsApp alumno (${n.estudiante.telefono})`}
+                              >
+                                <MessageCircle size={13} />
+                              </a>
+                            )}
+                            {n.estudiante.menorEdad && n.estudiante.tutorTelefono && (
+                              <a
+                                href={`https://wa.me/${n.estudiante.tutorTelefono.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${n.estudiante.tutorNombre || 'tutor/a'}! Somos NotDumb. Le escribimos sobre ${n.estudiante.nombre} y su solicitud de ${n.tema.asignatura}.`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors"
+                                title={`WhatsApp tutor (${n.estudiante.tutorTelefono})`}
                               >
                                 <MessageCircle size={13} />
                               </a>
@@ -4674,7 +4797,7 @@ export default function App() {
                               onClick={() => {
                                 setSelectedStudentId(n.estudiante.id);
                                 setAdminTab('ficha-alumno');
-                                setStudentDetailTab('info');
+                                setStudentDetailTab('solicitudes');
                               }}
                               className="p-1.5 rounded-lg bg-white/5 text-white/40 hover:bg-white/10 hover:text-white transition-colors"
                               title="Ver ficha"
@@ -5846,12 +5969,22 @@ export default function App() {
                 </select>
               </div>
               <div>
+                <label className="text-xs text-white/40 mb-1 block">Curso</label>
+                <select className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white"
+                  value={nuevaClaseForm.curso}
+                  onChange={e => setNuevaClaseForm(f => ({ ...f, curso: e.target.value }))}>
+                  <option value="1º Bachillerato">1º Bachillerato</option>
+                  <option value="2º Bachillerato / Selectividad">2º Bachillerato / Selectividad</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+              <div>
                 <label className="text-xs text-white/40 mb-1 block">Tema</label>
-                <Input value={nuevaClaseForm.tema} onChange={e => setNuevaClaseForm(f => ({ ...f, tema: e.target.value }))} placeholder="Ej: Integrales" />
+                <Input value={nuevaClaseForm.tema} onChange={(val: string) => setNuevaClaseForm(f => ({ ...f, tema: val }))} placeholder="Ej: Integrales" />
               </div>
               <div>
                 <label className="text-xs text-white/40 mb-1 block">Subtema</label>
-                <Input value={nuevaClaseForm.subtema} onChange={e => setNuevaClaseForm(f => ({ ...f, subtema: e.target.value }))} placeholder="Ej: Por partes" />
+                <Input value={nuevaClaseForm.subtema} onChange={(val: string) => setNuevaClaseForm(f => ({ ...f, subtema: val }))} placeholder="Ej: Por partes" />
               </div>
               <div>
                 <label className="text-xs text-white/40 mb-1 block">
@@ -5867,7 +6000,7 @@ export default function App() {
               <div>
                 <label className="text-xs text-white/40 mb-1 block">Capacidad máx.</label>
                 <Input type="number" min={1} max={10} value={nuevaClaseForm.capacidadMax}
-                  onChange={e => setNuevaClaseForm(f => ({ ...f, capacidadMax: Number(e.target.value) }))} />
+                  onChange={(val: string) => setNuevaClaseForm(f => ({ ...f, capacidadMax: Number(val) }))} />
               </div>
             </div>
             <div className="flex gap-3">
@@ -6849,16 +6982,6 @@ export default function App() {
     return (
       <>
         {renderDashboard()}
-        {/* WhatsApp Support Button */}
-        <a 
-          href="https://wa.me/34600000000" 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="fixed bottom-6 right-6 z-50 bg-[#25D366] text-white px-6 py-3 rounded-full font-bold shadow-lg hover:scale-105 transition-transform flex items-center gap-2"
-        >
-          <MessageCircle size={20} />
-          Contacta con soporte
-        </a>
       </>
     );
   }
