@@ -391,6 +391,8 @@ export default function App() {
   });
   const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'todas' | 'planificacion' | 'profesores' | 'exportar'>('planificacion');
   const [todasSearchTerm, setTodasSearchTerm] = useState('');
+  const [perfilEditMode, setPerfilEditMode] = useState(false);
+  const [perfilData, setPerfilData] = useState({ nombre: '', apellidos: '', telefono: '', provincia: '', ciudad: '', instituto: '', tutorNombre: '', tutorEmail: '', tutorEmail2: '', tutorTelefono: '' });
   const [showAddClienteManual, setShowAddClienteManual] = useState(false);
   const [crmFilters, setCrmFilters] = useState({
     activePack: 'all' as 'all' | 'yes' | 'no',
@@ -2035,19 +2037,23 @@ export default function App() {
   );
 
   const renderPerfil = () => {
-    const [editMode, setEditMode] = React.useState(false);
-    const [perfilData, setPerfilData] = React.useState({
-      nombre: estudianteActual?.nombre || '',
-      apellidos: estudianteActual?.apellidos || '',
-      telefono: estudianteActual?.telefono || '',
-      provincia: estudianteActual?.provincia || '',
-      ciudad: estudianteActual?.ciudad || '',
-      instituto: estudianteActual?.instituto || '',
-      tutorNombre: estudianteActual?.tutorNombre || '',
+    const editMode = perfilEditMode;
+    const setEditMode = setPerfilEditMode;
+    const openEdit = () => {
+      setPerfilData({
+        nombre: estudianteActual?.nombre || '',
+        apellidos: estudianteActual?.apellidos || '',
+        telefono: estudianteActual?.telefono || '',
+        provincia: estudianteActual?.provincia || '',
+        ciudad: estudianteActual?.ciudad || '',
+        instituto: estudianteActual?.instituto || '',
+        tutorNombre: estudianteActual?.tutorNombre || '',
       tutorEmail: estudianteActual?.tutorEmail || '',
       tutorEmail2: estudianteActual?.tutorEmail2 || '',
       tutorTelefono: estudianteActual?.tutorTelefono || '',
-    });
+      });
+      setEditMode(true);
+    };
 
     const guardarPerfil = () => {
       if (!estudianteActual) return;
@@ -2069,7 +2075,7 @@ export default function App() {
                 <Button variant="secondary" onClick={() => setEditMode(false)} className="text-sm">Cancelar</Button>
               </>
             ) : (
-              <Button variant="secondary" onClick={() => setEditMode(true)} className="text-sm">
+              <Button variant="secondary" onClick={openEdit} className="text-sm">
                 <Edit2 size={14} /> Editar
               </Button>
             )}
