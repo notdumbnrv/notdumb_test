@@ -392,7 +392,8 @@ export default function App() {
   const [planificadorTab, setPlanificadorTab] = useState<'solicitudes' | 'todas' | 'planificacion' | 'profesores' | 'exportar'>('planificacion');
   const [todasSearchTerm, setTodasSearchTerm] = useState('');
   const [perfilEditMode, setPerfilEditMode] = useState(false);
-  const [perfilData, setPerfilData] = useState({ nombre: '', apellidos: '', telefono: '', provincia: '', ciudad: '', instituto: '', tutorNombre: '', tutorEmail: '', tutorEmail2: '', tutorTelefono: '' });
+  const [perfilData, setPerfilData] = useState({ nombre: '', apellidos: '', telefono: '', provincia: '', ciudad: '', instituto: '', calle: '', cp: '', pais: 'España', tutorNombre: '', tutorEmail: '', tutorEmail2: '', tutorTelefono: '' });
+  const [dirFactura, setDirFactura] = useState({ calle: '', cp: '', pais: 'España' });
   const [showAddClienteManual, setShowAddClienteManual] = useState(false);
   const [crmFilters, setCrmFilters] = useState({
     activePack: 'all' as 'all' | 'yes' | 'no',
@@ -2047,17 +2048,25 @@ export default function App() {
         provincia: estudianteActual?.provincia || '',
         ciudad: estudianteActual?.ciudad || '',
         instituto: estudianteActual?.instituto || '',
+        calle: estudianteActual?.direccion?.calle || '',
+        cp: estudianteActual?.direccion?.cp || '',
+        pais: estudianteActual?.direccion?.pais || 'España',
         tutorNombre: estudianteActual?.tutorNombre || '',
-      tutorEmail: estudianteActual?.tutorEmail || '',
-      tutorEmail2: estudianteActual?.tutorEmail2 || '',
-      tutorTelefono: estudianteActual?.tutorTelefono || '',
+        tutorEmail: estudianteActual?.tutorEmail || '',
+        tutorEmail2: estudianteActual?.tutorEmail2 || '',
+        tutorTelefono: estudianteActual?.tutorTelefono || '',
       });
       setEditMode(true);
     };
 
     const guardarPerfil = () => {
       if (!estudianteActual) return;
-      const updated = { ...estudianteActual, ...perfilData };
+      const { calle, cp, pais, ...rest } = perfilData;
+      const updated = {
+        ...estudianteActual,
+        ...rest,
+        direccion: { calle, cp, ciudad: perfilData.ciudad, pais },
+      };
       setEstudianteActual(updated);
       setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
       databaseService.saveStudent(updated).catch(console.error);
@@ -2120,6 +2129,18 @@ export default function App() {
                   <label className="text-xs text-white/40">Instituto / Centro educativo</label>
                   <input value={perfilData.instituto} onChange={e => setPerfilData(p => ({ ...p, instituto: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
                 </div>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-xs text-white/40">Dirección (calle y número)</label>
+                  <input value={perfilData.calle} onChange={e => setPerfilData(p => ({ ...p, calle: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" placeholder="Ej: Calle Mayor 12, 3ºB" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">Código postal</label>
+                  <input value={perfilData.cp} onChange={e => setPerfilData(p => ({ ...p, cp: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" placeholder="Ej: 08001" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-white/40">País</label>
+                  <input value={perfilData.pais} onChange={e => setPerfilData(p => ({ ...p, pais: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50" />
+                </div>
               </>
             ) : (
               <>
@@ -2129,6 +2150,9 @@ export default function App() {
                 <div><p className="text-xs text-white/30 mb-0.5">Comunidad</p><p className="text-sm">{estudianteActual?.comunidad}</p></div>
                 <div><p className="text-xs text-white/30 mb-0.5">Provincia / Ciudad</p><p className="text-sm">{[estudianteActual?.provincia, estudianteActual?.ciudad].filter(Boolean).join(', ') || '—'}</p></div>
                 <div><p className="text-xs text-white/30 mb-0.5">Instituto</p><p className="text-sm">{estudianteActual?.instituto || '—'}</p></div>
+                {estudianteActual?.direccion?.calle && (
+                  <div className="md:col-span-2"><p className="text-xs text-white/30 mb-0.5">Dirección</p><p className="text-sm">{estudianteActual.direccion.calle}, {estudianteActual.direccion.cp} {estudianteActual.direccion.ciudad} — {estudianteActual.direccion.pais}</p></div>
+                )}
               </>
             )}
           </div>
@@ -2569,6 +2593,48 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {/* Banner dirección para factura */}
+      {estudianteActual && !estudianteActual.direccion?.calle && (
+        <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={18} className="text-yellow-400 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold text-yellow-300 text-sm">Completa tu dirección para que tu factura salga correcta</p>
+              <p className="text-xs text-white/40 mt-0.5">Solo se pide una vez. Aparecerá en todas tus facturas.</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="md:col-span-3 space-y-1">
+              <label className="text-xs text-white/40">Dirección (calle y número)</label>
+              <input value={dirFactura.calle} onChange={e => setDirFactura(d => ({ ...d, calle: e.target.value }))} placeholder="Ej: Calle Mayor 12, 3ºB" className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400/50" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-white/40">Código postal</label>
+              <input value={dirFactura.cp} onChange={e => setDirFactura(d => ({ ...d, cp: e.target.value }))} placeholder="08001" className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400/50" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-white/40">País</label>
+              <input value={dirFactura.pais} onChange={e => setDirFactura(d => ({ ...d, pais: e.target.value }))} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-yellow-400/50" />
+            </div>
+            <div className="flex items-end">
+              <button
+                onClick={() => {
+                  if (!dirFactura.calle || !dirFactura.cp) return;
+                  const updated = { ...estudianteActual, direccion: { calle: dirFactura.calle, cp: dirFactura.cp, ciudad: estudianteActual.ciudad || '', pais: dirFactura.pais } };
+                  setEstudianteActual(updated);
+                  setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
+                  databaseService.saveStudent(updated).catch(console.error);
+                }}
+                disabled={!dirFactura.calle || !dirFactura.cp}
+                className="w-full bg-yellow-400 text-brand-dark font-bold text-sm rounded-xl px-4 py-2 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {CREDIT_PACKS.map((pack, i) => {
