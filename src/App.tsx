@@ -1395,7 +1395,7 @@ export default function App() {
                        tracking.estudiantesHorasDia[n.estudiante.id][dia] < 2 &&
                        !tracking.estudianteSlotsOcupados[n.estudiante.id].has(slot);
               });
-            } else if (targetNeed.marcadoDudoso) {
+            } else if (targetNeed.marcadoDudoso || targetNeed.noAgrupar) {
               potentialGroupies = [];
             } else {
               potentialGroupies = necPendientes.filter(n => {
@@ -1407,6 +1407,8 @@ export default function App() {
                        n.estudiante.id !== targetNeed.estudiante.id &&
                        n.horas > 0 &&
                        !n.marcadoDudoso &&
+                       !n.noAgrupar &&
+                       n.curso === targetNeed.curso &&
                        (!targetNeed.conflictGroupId || n.conflictGroupId !== targetNeed.conflictGroupId) &&
                        n.asignatura === targetNeed.asignatura &&
                        n.normalizedTema === targetNeed.normalizedTema &&
@@ -3256,7 +3258,7 @@ export default function App() {
             onClick={() => {
               if (requestData.temas.includes('__otro__')) {
                 const temaPersonalizado = otroTemaTexto.trim();
-                setRequestData({ ...requestData, temas: [temaPersonalizado], subtemas: [temaPersonalizado] });
+                setRequestData({ ...requestData, temas: [temaPersonalizado], subtemas: [{ bloque: 'General', tema: temaPersonalizado, subtema: temaPersonalizado }] });
                 setOtroTemaTexto('');
                 setScreen('detalles');
               } else {
