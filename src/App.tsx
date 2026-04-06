@@ -4741,10 +4741,11 @@ export default function App() {
                         {/* Apuntes */}
                         <td className="px-4 py-3">
                           {tieneApuntes ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-2 py-1 rounded-full">
-                              <FileText size={10} />
-                              {n.tema.archivos.length} archivo{n.tema.archivos.length > 1 ? 's' : ''}
-                            </span>
+                            <div className="flex flex-col gap-1">
+                              {(n.tema.archivos as string[]).map((path: string, fi: number) => (
+                                <FileLink key={fi} path={path} index={fi} />
+                              ))}
+                            </div>
                           ) : sinApuntes ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded-full">
                               <FileQuestion size={10} />
