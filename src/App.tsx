@@ -671,7 +671,13 @@ export default function App() {
     if (screen !== 'horario-semanal' && screen !== 'mis-reservas') return;
     if (!supabase) return; // No Supabase configured — keep localStorage data
     databaseService.loadClasesPublicadas(profesores).then(clases => {
-      setClasesPublicadas(clases); // Always trust Supabase when configured (even if empty)
+      setClasesPublicadas(clases);
+      // Auto-select the most recent week that has published classes
+      // This avoids timezone mismatches between admin (Spain) and students elsewhere
+      if (clases.length > 0 && screen === 'horario-semanal') {
+        const semanas = [...new Set(clases.map(c => c.semana))].sort().reverse();
+        setSemanaAlumno(semanas[0]);
+      }
     }).catch(console.error);
   }, [screen]);
 
