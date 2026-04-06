@@ -469,12 +469,21 @@ export const databaseService = {
 
   async loadClasesPublicadas(profesores: Profesor[]): Promise<ClasePublicada[]> {
     if (!supabase) return [];
-    const { data, error } = await supabase
-      .from('clases_publicadas')
-      .select(`*, reservas(*), lista_espera(*)`)
-      .order('semana', { ascending: false });
-    if (error) { console.error('[Supabase] loadClasesPublicadas:', error.message); return []; }
-    return (data || []).map(c => rowToClasePublicada(c as Record<string, unknown>, profesores));
+    // Use separate queries instead of FK relationship joins (avoids needing FK definitions in Supabase)
+    const [clasesRes, reservasRes, esperaRes] = await Promise.all([
+      supabase.from('clases_publicadas').select('*').order('semana', { ascending: false }),
+      supabase.from('reservas').select('*'),
+      supabase.from('lista_espera').select('*'),
+    ]);
+    if (clasesRes.error) { console.error('[Supabase] loadClasesPublicadas:', clasesRes.error.message); return []; }
+    const allReservas  = reservasRes.data  || [];
+    const allEspera    = esperaRes.data    || [];
+    return (clasesRes.data || []).map(c => {
+      const row = c as Record<string, unknown>;
+      row.reservas     = allReservas.filter((r: any) => r.clase_id === c.id);
+      row.lista_espera = allEspera.filter((e: any) => e.clase_id === c.id);
+      return rowToClasePublicada(row, profesores);
+    });
   },
 
   // ── Bookings ──────────────────────────────────────────────────────────────
