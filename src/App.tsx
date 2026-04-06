@@ -3710,12 +3710,20 @@ export default function App() {
                         }}>
                           <User size={16} />
                         </Button>
-                        <Button variant="secondary" className="p-2 h-9 w-9" onClick={() => {
-                          const msg = `Hola ${est.tutorNombre || est.nombre}, le escribimos desde la Academia...`;
-                          window.open(`https://wa.me/${(est.tutorTelefono || est.telefono || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
-                        }}>
-                          <MessageCircle size={16} />
-                        </Button>
+                        {est.telefono && (
+                          <Button variant="secondary" className="p-2 h-9 w-9 bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20" title={`WhatsApp alumno (${est.telefono})`} onClick={() => {
+                            window.open(`https://wa.me/${est.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${est.nombre}, te escribimos desde NotDumb 👋`)}`, '_blank');
+                          }}>
+                            <MessageCircle size={16} />
+                          </Button>
+                        )}
+                        {est.tutorTelefono && (
+                          <Button variant="secondary" className="p-2 h-9 w-9 bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20" title={`WhatsApp tutor (${est.tutorTelefono})`} onClick={() => {
+                            window.open(`https://wa.me/${est.tutorTelefono!.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${est.tutorNombre || 'tutor/a'}, le escribimos desde NotDumb sobre ${est.nombre} 👋`)}`, '_blank');
+                          }}>
+                            <MessageCircle size={16} />
+                          </Button>
+                        )}
                         <Button variant="secondary" className="p-2 h-9 w-9 hover:bg-red-500/20 hover:border-red-500/30 hover:text-red-400" onClick={() => eliminarEstudiante(est.id)}>
                           <Trash2 size={16} />
                         </Button>
@@ -3923,12 +3931,22 @@ export default function App() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => {
-              const msg = `Hola ${est.tutorNombre || est.nombre}, le escribimos desde la Academia...`;
-              window.open(`https://wa.me/${(est.tutorTelefono || est.telefono || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
-            }}>
-              <MessageCircle size={16} /> WhatsApp
-            </Button>
+            {est.telefono && (
+              <Button variant="secondary" className="bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20" onClick={() => {
+                const msg = `Hola ${est.nombre}, te escribimos desde NotDumb 👋`;
+                window.open(`https://wa.me/${est.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+              }}>
+                <MessageCircle size={16} /> Alumno
+              </Button>
+            )}
+            {(est.tutorTelefono || (est.menorEdad && est.tutorNombre)) && (
+              <Button variant="secondary" className="bg-blue-500/10 border-blue-500/20 text-blue-400 hover:bg-blue-500/20" onClick={() => {
+                const msg = `Hola ${est.tutorNombre || 'tutor/a'}, le escribimos desde NotDumb sobre ${est.nombre} 👋`;
+                window.open(`https://wa.me/${(est.tutorTelefono || '').replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+              }}>
+                <MessageCircle size={16} /> Tutor
+              </Button>
+            )}
             <Button
               className="bg-brand-green text-brand-dark hover:bg-brand-green/90"
               onClick={async () => {
