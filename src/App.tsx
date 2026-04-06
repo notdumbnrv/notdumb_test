@@ -3334,11 +3334,11 @@ export default function App() {
           <Button variant="secondary" className="flex-1" onClick={() => setScreen('temas')}>Atrás</Button>
           <Button
             className="flex-1 bg-brand-green text-brand-dark hover:bg-brand-green/90 shadow-[0_0_20px_rgba(0,255,159,0.2)]"
-            disabled={requestData.subtemas.length === 0 && !Object.values(otrosSubtemasMap).some(v => v.trim())}
+            disabled={requestData.subtemas.length === 0 && !Object.values(otrosSubtemasMap).some((v: string) => v.trim())}
             onClick={() => {
               const extras = Object.entries(otrosSubtemasMap)
-                .filter(([, v]) => v.trim())
-                .map(([tema, subtema]) => {
+                .filter(([, v]: [string, string]) => v.trim())
+                .map(([tema, subtema]: [string, string]) => {
                   let bloque = '';
                   const ck = estudianteActual?.curso && TEMARIOS[requestData.asignatura]?.[estudianteActual.curso] ? estudianteActual.curso : Object.keys(TEMARIOS[requestData.asignatura] || {})[0];
                   for (const b of Object.keys(TEMARIOS[requestData.asignatura]?.[ck] || {})) {
@@ -3351,7 +3351,7 @@ export default function App() {
               setScreen('detalles');
             }}
           >
-            Confirmar Selección ({requestData.subtemas.length + Object.values(otrosSubtemasMap).filter(v => v.trim()).length})
+            Confirmar Selección ({requestData.subtemas.length + Object.values(otrosSubtemasMap).filter((v: string) => v.trim()).length})
           </Button>
         </div>
       </Card>
