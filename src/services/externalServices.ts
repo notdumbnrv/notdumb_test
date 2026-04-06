@@ -389,6 +389,12 @@ export const databaseService = {
     if (error) console.error('[Supabase] saveRequest:', error.message);
   },
 
+  async deleteStudentRequests(studentId: string): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('requests').delete().eq('student_id', studentId);
+    if (error) console.error('[Supabase] deleteStudentRequests:', error.message);
+  },
+
   async getLastRequest(studentId: string): Promise<Record<string, unknown> | null> {
     if (!supabase) return null;
     const { data, error } = await supabase

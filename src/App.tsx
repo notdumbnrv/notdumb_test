@@ -409,7 +409,8 @@ export default function App() {
     tema: '',
     subtema: '',
     profesorId: 0,
-    alumnosIds: [] as number[]
+    alumnosIds: [] as string[],
+    capacidadMax: 5,
   });
   
   const [stripeNotification, setStripeNotification] = useState<'success' | 'cancelled' | null>(null);
@@ -634,27 +635,25 @@ export default function App() {
   // Load all students + clases from Supabase when admin enters the dashboard
   useEffect(() => {
     if (screen !== 'dashboard') return;
-    databaseService.loadStudentsForAdmin().then(supabaseStudents => {
-      if (supabaseStudents.length === 0) return;
-      setEstudiantes(prev => {
-        const supabaseIds = new Set(supabaseStudents.map(s => s.id));
-        const localOnly   = prev.filter(e => !supabaseIds.has(e.id));
-        // Merge: if Supabase loaded a student but availability/temas are empty,
-        // fall back to localStorage values (e.g. availability table missing or errored)
-        const merged = supabaseStudents.map(supEst => {
-          const localEst = prev.find(e => e.id === supEst.id);
-          return {
-            ...supEst,
-            disponibilidad: supEst.disponibilidad.length > 0 ? supEst.disponibilidad : (localEst?.disponibilidad ?? []),
-            temas:          supEst.temas.length > 0          ? supEst.temas          : (localEst?.temas ?? []),
-            noNecesitaClase: supEst.noNecesitaClase ?? localEst?.noNecesitaClase ?? false,
-          };
+    if (supabase) {
+      // Supabase is configured → it is the source of truth.
+      // Even if it returns 0 students (all deleted), we respect that and clear local cache.
+      databaseService.loadStudentsForAdmin().then(supabaseStudents => {
+        setEstudiantes(prev => {
+          const merged = supabaseStudents.map(supEst => {
+            const localEst = prev.find(e => e.id === supEst.id);
+            return {
+              ...supEst,
+              disponibilidad: supEst.disponibilidad.length > 0 ? supEst.disponibilidad : (localEst?.disponibilidad ?? []),
+              temas:          supEst.temas.length > 0          ? supEst.temas          : (localEst?.temas ?? []),
+              noNecesitaClase: supEst.noNecesitaClase ?? localEst?.noNecesitaClase ?? false,
+            };
+          });
+          console.log(`[Admin] Loaded ${merged.length} students from Supabase`);
+          return merged; // Supabase is source of truth — no localOnly
         });
-        console.log(`[Admin] Loaded ${merged.length} students from Supabase, ${localOnly.length} local-only`);
-        console.log(`[Admin] Students with disponibilidad:`, merged.filter(e => e.disponibilidad.length > 0).map(e => `${e.nombre}: ${e.disponibilidad.length} slots`));
-        return [...merged, ...localOnly];
       });
-    });
+    }
     databaseService.loadClasesPublicadas(profesores).then(clases => {
       if (clases.length > 0) {
         setClasesPublicadas(clases);
@@ -1349,9 +1348,28 @@ export default function App() {
                      profsAvail.length > 0;
             });
 
-            // Priority: Manual groups first, then urgency, then scarcity
-            let priority = (n.manualGroupId ? 5000 : 0) + (n.urgente ? 1000 : 0) + (100 / (compatibleSlots.length || 0.1));
-            if (i > 0) priority += Math.random() * 50;
+            // Priority strategy differs per option:
+            // 0 = urgency+scarcity (current), 1 = maximize groups, 2 = exam date first
+            let priority = (n.manualGroupId ? 5000 : 0);
+            if (i === 0) {
+              // Opción 1: urgency first, then scarcity (fewest available slots → hardest to place)
+              priority += (n.urgente ? 1000 : 0) + (100 / (compatibleSlots.length || 0.1));
+            } else if (i === 1) {
+              // Opción 2: maximize group size — schedule subjects with most student overlap first
+              const groupPotential = necesidadesBase.filter(other =>
+                other.id !== n.id &&
+                other.asignatura === n.asignatura &&
+                other.normalizedTema === n.normalizedTema &&
+                other.curso === n.curso
+              ).length;
+              priority += groupPotential * 800 + (n.urgente ? 200 : 0) + (100 / (compatibleSlots.length || 0.1));
+            } else {
+              // Opción 3: closest exam date first
+              const daysToExam = n.fechaExamen
+                ? Math.max(0, (new Date(n.fechaExamen).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+                : 999;
+              priority += (n.urgente ? 2000 : 0) + Math.max(0, 1000 - daysToExam * 10) + (100 / (compatibleSlots.length || 0.1));
+            }
 
             return { need: n, priority, compatibleSlots };
           })
@@ -1540,6 +1558,35 @@ export default function App() {
       notificationService.crearClaseCalendar(clase).catch(console.error),
     ]));
     confirmarHorarioRunning.current = false;
+
+    // After publishing, clear fulfilled student requests so the planner starts fresh next week.
+    // For each assigned student, decrement the hours of the matched tema by 1.
+    // If hours drop to 0, remove that tema. Save updated students to Supabase.
+    const asignados = new Map<string, Estudiante>();
+    clasesPlanificadas.forEach(clase => {
+      clase.estudiantes.forEach(est => {
+        const base = asignados.get(est.id) || { ...est, temas: [...est.temas] };
+        base.temas = base.temas.map(t => {
+          if (t.asignatura === clase.asignatura && normalizeTheme(t.tema) === normalizeTheme(clase.tema)) {
+            return { ...t, horas: t.horas - 1 };
+          }
+          return t;
+        }).filter(t => t.horas > 0);
+        asignados.set(est.id, base);
+      });
+    });
+    if (asignados.size > 0) {
+      setEstudiantes(prev => prev.map(e => asignados.get(e.id) || e));
+      for (const [id, est] of asignados) {
+        databaseService.saveStudent(est).catch(console.error);
+        // Delete all requests for this student and re-insert only remaining ones
+        await databaseService.deleteStudentRequests(id).catch(console.error);
+        for (const t of est.temas) {
+          databaseService.saveRequest(id, t).catch(console.error);
+        }
+      }
+      console.log(`[confirmarHorario] Cleared/updated requests for ${asignados.size} assigned students`);
+    }
 
     // Notify students whose requests weren't scheduled but a class of their subject was published
     const noAsignadosActuales = calcularNoAsignados(clasesPlanificadas);
@@ -7010,25 +7057,44 @@ export default function App() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-white/60">Alumnos (IDs separados por coma)</label>
-                <input 
-                  type="text"
-                  placeholder="Ej: 123, 456"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white"
-                  onChange={(e) => {
-                    const ids = e.target.value.split(',').map(id => Number(id.trim())).filter(id => !isNaN(id));
-                    setManualClaseData({...manualClaseData, alumnosIds: ids});
-                  }}
-                />
-                <div className="max-h-32 overflow-y-auto bg-white/5 rounded-xl p-2 border border-white/10 mt-2">
-                  <p className="text-[10px] text-white/40 mb-1 font-bold">Lista de Alumnos:</p>
-                  {estudiantes.map(e => (
-                    <div key={e.id} className="text-[10px] text-white/60 flex justify-between">
-                      <span>{e.nombre}</span>
-                      <span className="font-mono text-brand-green">{e.id}</span>
-                    </div>
-                  ))}
+                <label className="text-sm font-medium text-white/60">
+                  Alumnos <span className="text-brand-green font-bold">({manualClaseData.alumnosIds.length} seleccionados)</span>
+                </label>
+                <div className="max-h-40 overflow-y-auto bg-white/5 rounded-xl p-2 border border-white/10 space-y-1">
+                  {estudiantes.filter(e => !e.noNecesitaClase).map(e => {
+                    const checked = manualClaseData.alumnosIds.includes(e.id);
+                    return (
+                      <label key={e.id} className="flex items-center gap-2 cursor-pointer px-2 py-1 rounded-lg hover:bg-white/5 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const ids = checked
+                              ? manualClaseData.alumnosIds.filter(id => id !== e.id)
+                              : [...manualClaseData.alumnosIds, e.id];
+                            setManualClaseData({ ...manualClaseData, alumnosIds: ids });
+                          }}
+                          className="accent-brand-green"
+                        />
+                        <span className="text-xs text-white/80 flex-1">{e.nombre} {e.apellidos || ''}</span>
+                        <span className="text-[10px] text-white/30">{e.curso}</span>
+                      </label>
+                    );
+                  })}
+                  {estudiantes.filter(e => !e.noNecesitaClase).length === 0 && (
+                    <p className="text-[10px] text-white/30 text-center py-2">No hay alumnos disponibles</p>
+                  )}
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-white/60">Capacidad máxima</label>
+                <input
+                  type="number" min={1} max={10}
+                  value={manualClaseData.capacidadMax}
+                  onChange={(e) => setManualClaseData({ ...manualClaseData, capacidadMax: Number(e.target.value) })}
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white"
+                />
               </div>
             </div>
 
@@ -7040,7 +7106,7 @@ export default function App() {
               }
 
               const selectedAlumnos = estudiantes.filter(e => manualClaseData.alumnosIds.includes(e.id));
-              
+
               const nuevaClase: ClasePlanificada = {
                 tipo: 'Manual',
                 curso: selectedAlumnos[0]?.curso || 'Varios',
@@ -7053,17 +7119,17 @@ export default function App() {
                 tiposClase: ['Manual'],
                 profesor: prof,
                 slot: showAddClaseManual.slot,
-                capacidad: selectedAlumnos.length,
+                capacidad: manualClaseData.capacidadMax,
                 urgente: false,
                 esPrueba: false,
-                esIndividual: selectedAlumnos.length === 1,
+                esIndividual: manualClaseData.capacidadMax === 1,
                 comentarios: [],
                 archivos: []
               };
 
               setClasesPlanificadas([...clasesPlanificadas, nuevaClase]);
               setShowAddClaseManual(null);
-              setManualClaseData({ asignatura: '', tema: '', subtema: '', profesorId: 0, alumnosIds: [] });
+              setManualClaseData({ asignatura: '', tema: '', subtema: '', profesorId: 0, alumnosIds: [], capacidadMax: 5 });
             }}>Añadir Clase</Button>
           </Card>
         </div>
