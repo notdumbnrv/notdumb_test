@@ -4,7 +4,18 @@
       "Bash(unzip -o \"notdumb-planificador \\(1\\).zip\" -d \"planificador-natalia-v2\")",
       "Bash(xargs grep:*)",
       "Bash(npm run:*)",
-      "Bash(unzip -l \"notdumb-planificador \\(1\\).zip\")"
+      "Bash(unzip -l \"notdumb-planificador \\(1\\).zip\")",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(grep -n \"case ''temas''\\\\|screen === ''temas''\" src/App.tsx)",
+      "Bash(ffmpeg -i \"C:/NotDumb/Natalia video del planificador y su codigo/Grabación de pantalla 2026-04-02 151049.mp4\" -vf fps=1 -q:v 2 \"C:/NotDumb/natalia_planificador_ref/frame_%03d.jpg\")",
+      "Bash(head -20 grep -rn \"MAKE_WEBHOOK\\\\|notificationService\\\\|webhook\" \"C:/NotDumb/software-notdumb/src/services/\")",
+      "Bash(unzip -l \"drive-download-20260404T154058Z-1-001.zip\")",
+      "Bash(unzip -o \"drive-download-20260404T154058Z-1-001.zip\" -d \"plan-images/\")",
+      "Bash(cp \"/c/NotDumb/plan-images/plan basico.png\" /c/NotDumb/software-notdumb/public/plan-basico.png)",
+      "Bash(cp \"/c/NotDumb/plan-images/plan pro.png\" /c/NotDumb/software-notdumb/public/plan-pro.png)",
+      "Bash(cp \"/c/NotDumb/plan-images/plan premium.png\" /c/NotDumb/software-notdumb/public/plan-premium.png)"
     ]
   }
 }
