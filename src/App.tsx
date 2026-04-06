@@ -110,7 +110,11 @@ function getMondayISO(date = new Date()): string {
   else if (day === 6) diff = 2;   // Saturday → next Monday (+2)
   else diff = 1 - day;            // Mon–Fri → this week's Monday
   d.setDate(d.getDate() + diff);
-  return d.toISOString().split('T')[0];
+  // Use LOCAL date components (not toISOString) to avoid UTC timezone shifts
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
 }
 
 function addWeeks(dateStr: string, n: number): string {
