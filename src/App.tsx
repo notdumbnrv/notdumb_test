@@ -2472,72 +2472,130 @@ export default function App() {
             )}
           </Card>
         ) : (
-          <Card className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr className="bg-white/5">
-                    <th className="p-4 border-b border-white/10 text-left text-xs font-bold uppercase tracking-wider text-white/40">Hora</th>
-                    {DIAS.map(dia => (
-                      <th key={dia} className="p-4 border-b border-white/10 text-left text-xs font-bold uppercase tracking-wider text-white/40">{dia}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {HORAS.map(hora => (
-                    <tr key={hora} className="hover:bg-white/5 transition-colors">
-                      <td className="p-4 border-b border-white/5 font-bold text-sm">{hora}</td>
-                      {DIAS.map(dia => {
-                        const slot = `${dia}-${hora}`;
-                        const clases = clasesEstaSemanAlumno.filter(c => c.slot === slot);
+          <>
+            {/* ── Móvil: lista agrupada por día ── */}
+            <div className="sm:hidden space-y-4">
+              {DIAS.map(dia => {
+                const clasesDelDia = clasesEstaSemanAlumno.filter(c => c.slot.startsWith(dia + '-'));
+                if (clasesDelDia.length === 0) return null;
+                return (
+                  <div key={dia}>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/40 mb-2 px-1">{dia}</h3>
+                    <div className="space-y-2">
+                      {clasesDelDia.map(c => {
+                        const hora = c.slot.split('-')[1];
+                        const ocupadas = c.reservas.filter(r => r.estado !== 'cancelada').length;
+                        const libre = c.capacidadMax - ocupadas;
+                        const yaReservado = c.reservas.some(r => r.estudianteId === estudianteActual?.id && r.estado !== 'cancelada');
+                        const enEspera = c.listaEspera.some(e => e.estudianteId === estudianteActual?.id);
                         return (
-                          <td key={dia} className="p-2 border-b border-white/5 min-w-[160px]">
-                            {clases.map(c => {
-                              const ocupadas = c.reservas.filter(r => r.estado !== 'cancelada').length;
-                              const libre = c.capacidadMax - ocupadas;
-                              const yaReservado = c.reservas.some(r => r.estudianteId === estudianteActual?.id && r.estado !== 'cancelada');
-                              const enEspera = c.listaEspera.some(e => e.estudianteId === estudianteActual?.id);
-                              return (
-                                <div key={c.id} className={cn(
-                                  "p-2 rounded-lg text-xs space-y-1 mb-1 border",
-                                  yaReservado ? "bg-brand-green/20 border-brand-green/40" :
-                                  libre === 0  ? "bg-white/5 border-white/10" :
-                                                 "bg-brand-green/10 border-brand-green/20"
-                                )}>
-                                  <div className="font-bold text-brand-green truncate">{c.asignatura}</div>
-                                  <div className="text-[10px] text-white/60 truncate">{c.subtema || c.tema}</div>
-                                  <div className="text-[10px] text-white/40">{c.profesor.nombre}</div>
-                                  <div className="flex justify-between items-center mt-1">
-                                    <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full font-bold",
-                                      libre === 0 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-white/60"
-                                    )}>{ocupadas}/{c.capacidadMax}</span>
-                                    {yaReservado ? (
-                                      <span className="text-[10px] text-brand-green font-bold">✓ Reservado</span>
-                                    ) : enEspera ? (
-                                      <span className="text-[10px] text-yellow-400 font-bold">En espera</span>
-                                    ) : (
-                                      <button
-                                        className={cn("text-[10px] font-bold",
-                                          libre === 0 ? "text-yellow-400 hover:underline" : "text-brand-green hover:underline"
-                                        )}
-                                        onClick={() => reservarClasePublicada(c.id)}
-                                      >
-                                        {libre === 0 ? 'Lista espera' : 'Reservar'}
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </td>
+                          <div key={c.id} className={cn(
+                            "p-4 rounded-2xl border flex items-center justify-between gap-4",
+                            yaReservado ? "bg-brand-green/20 border-brand-green/40" :
+                            libre === 0  ? "bg-white/5 border-white/10" :
+                                           "bg-brand-green/10 border-brand-green/20"
+                          )}>
+                            <div className="space-y-0.5 flex-1 min-w-0">
+                              <p className="font-bold text-sm text-white truncate">{c.asignatura}</p>
+                              <p className="text-xs text-white/60 truncate">{c.subtema || c.tema}</p>
+                              <p className="text-xs text-white/40">{hora} · {c.profesor.nombre}</p>
+                            </div>
+                            <div className="text-right shrink-0 space-y-1">
+                              <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-bold block",
+                                libre === 0 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-white/60"
+                              )}>{ocupadas}/{c.capacidadMax}</span>
+                              {yaReservado ? (
+                                <span className="text-xs text-brand-green font-bold block">✓ Reservado</span>
+                              ) : enEspera ? (
+                                <span className="text-xs text-yellow-400 font-bold block">En espera</span>
+                              ) : (
+                                <button
+                                  className={cn("text-xs font-bold",
+                                    libre === 0 ? "text-yellow-400" : "text-brand-green"
+                                  )}
+                                  onClick={() => reservarClasePublicada(c.id)}
+                                >
+                                  {libre === 0 ? 'Lista espera' : 'Reservar →'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         );
                       })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </Card>
+
+            {/* ── Desktop: tabla ── */}
+            <Card className="hidden sm:block p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-white/5">
+                      <th className="p-4 border-b border-white/10 text-left text-xs font-bold uppercase tracking-wider text-white/40">Hora</th>
+                      {DIAS.map(dia => (
+                        <th key={dia} className="p-4 border-b border-white/10 text-left text-xs font-bold uppercase tracking-wider text-white/40">{dia}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {HORAS.map(hora => (
+                      <tr key={hora} className="hover:bg-white/5 transition-colors">
+                        <td className="p-4 border-b border-white/5 font-bold text-sm">{hora}</td>
+                        {DIAS.map(dia => {
+                          const slot = `${dia}-${hora}`;
+                          const clases = clasesEstaSemanAlumno.filter(c => c.slot === slot);
+                          return (
+                            <td key={dia} className="p-2 border-b border-white/5 min-w-[160px]">
+                              {clases.map(c => {
+                                const ocupadas = c.reservas.filter(r => r.estado !== 'cancelada').length;
+                                const libre = c.capacidadMax - ocupadas;
+                                const yaReservado = c.reservas.some(r => r.estudianteId === estudianteActual?.id && r.estado !== 'cancelada');
+                                const enEspera = c.listaEspera.some(e => e.estudianteId === estudianteActual?.id);
+                                return (
+                                  <div key={c.id} className={cn(
+                                    "p-2 rounded-lg text-xs space-y-1 mb-1 border",
+                                    yaReservado ? "bg-brand-green/20 border-brand-green/40" :
+                                    libre === 0  ? "bg-white/5 border-white/10" :
+                                                   "bg-brand-green/10 border-brand-green/20"
+                                  )}>
+                                    <div className="font-bold text-brand-green truncate">{c.asignatura}</div>
+                                    <div className="text-[10px] text-white/60 truncate">{c.subtema || c.tema}</div>
+                                    <div className="text-[10px] text-white/40">{c.profesor.nombre}</div>
+                                    <div className="flex justify-between items-center mt-1">
+                                      <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full font-bold",
+                                        libre === 0 ? "bg-red-500/20 text-red-400" : "bg-white/10 text-white/60"
+                                      )}>{ocupadas}/{c.capacidadMax}</span>
+                                      {yaReservado ? (
+                                        <span className="text-[10px] text-brand-green font-bold">✓ Reservado</span>
+                                      ) : enEspera ? (
+                                        <span className="text-[10px] text-yellow-400 font-bold">En espera</span>
+                                      ) : (
+                                        <button
+                                          className={cn("text-[10px] font-bold",
+                                            libre === 0 ? "text-yellow-400 hover:underline" : "text-brand-green hover:underline"
+                                          )}
+                                          onClick={() => reservarClasePublicada(c.id)}
+                                        >
+                                          {libre === 0 ? 'Lista espera' : 'Reservar'}
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </>
         )}
       </div>
     );
@@ -3035,39 +3093,41 @@ export default function App() {
         <p className="text-brand-green text-sm font-bold">💡 Contra más horas pongas más probabilidad hay que se le asigne su clase en el horario que le vaya bien.</p>
       </div>
       
-      <Card>
-        <div className="grid grid-cols-5 gap-4">
-          {DIAS.map(dia => (
-            <div key={dia} className="space-y-4">
-              <div className="text-center font-bold text-brand-green py-2 border-b border-white/10">{dia}</div>
-              {HORAS.map(hora => {
-                const slot = `${dia}-${hora}`;
-                const isSelected = estudianteActual?.disponibilidad.includes(slot);
-                return (
-                  <button
-                    key={slot}
-                    onClick={() => {
-                      if (!estudianteActual) return;
-                      const newDisp = isSelected 
-                        ? estudianteActual.disponibilidad.filter(s => s !== slot)
-                        : [...estudianteActual.disponibilidad, slot];
-                      const updated = { ...estudianteActual, disponibilidad: newDisp };
-                      setEstudianteActual(updated);
-                      setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
-                    }}
-                    className={cn(
-                      "w-full py-3 rounded-xl text-sm font-medium transition-all border",
-                      isSelected 
-                        ? "bg-brand-green text-brand-dark border-brand-green shadow-lg shadow-brand-green/20" 
-                        : "bg-white/5 text-white/40 border-white/10 hover:border-white/30"
-                    )}
-                  >
-                    {hora}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+      <Card className="p-3 sm:p-6">
+        <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+          <div className="grid grid-cols-5 gap-2 sm:gap-4 min-w-[320px]">
+            {DIAS.map(dia => (
+              <div key={dia} className="space-y-2 sm:space-y-4">
+                <div className="text-center font-bold text-brand-green py-1 sm:py-2 border-b border-white/10 text-xs sm:text-sm">{dia.slice(0,3)}</div>
+                {HORAS.map(hora => {
+                  const slot = `${dia}-${hora}`;
+                  const isSelected = estudianteActual?.disponibilidad.includes(slot);
+                  return (
+                    <button
+                      key={slot}
+                      onClick={() => {
+                        if (!estudianteActual) return;
+                        const newDisp = isSelected
+                          ? estudianteActual.disponibilidad.filter(s => s !== slot)
+                          : [...estudianteActual.disponibilidad, slot];
+                        const updated = { ...estudianteActual, disponibilidad: newDisp };
+                        setEstudianteActual(updated);
+                        setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
+                      }}
+                      className={cn(
+                        "w-full py-2 sm:py-3 rounded-xl text-[10px] sm:text-sm font-medium transition-all border",
+                        isSelected
+                          ? "bg-brand-green text-brand-dark border-brand-green shadow-lg shadow-brand-green/20"
+                          : "bg-white/5 text-white/40 border-white/10 hover:border-white/30"
+                      )}
+                    >
+                      {hora}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </Card>
 
