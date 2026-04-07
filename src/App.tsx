@@ -2775,52 +2775,128 @@ export default function App() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {CREDIT_PACKS.map((pack, i) => {
-          const planImg = i === 0 ? '/plan-basico.png' : i === 1 ? '/plan-pro.png' : '/plan-premium.png';
-          const isPopular = i === 1;
-          const isBest = i === 2;
-          return (
-            <Card key={pack.id} className={cn(
-              "relative flex flex-col items-center text-center p-8",
-              isPopular && "border-brand-green shadow-[0_0_30px_rgba(72,237,131,0.1)]",
-              isBest && "border-yellow-400/40 shadow-[0_0_30px_rgba(250,204,21,0.08)]"
-            )}>
-              {isPopular && (
-                <span className="absolute -top-3 bg-brand-green text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  Más Popular
-                </span>
-              )}
-              {isBest && (
-                <span className="absolute -top-3 bg-yellow-400 text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  Mejor Valor
-                </span>
-              )}
-              <img src={planImg} alt={pack.nombre} className="w-20 h-20 mb-4 object-contain" />
-              <h3 className="text-xl font-bold mb-2">{pack.nombre}</h3>
-              <div className="text-4xl font-bold text-brand-green mb-1">{pack.precio}€</div>
-              <div className="text-sm text-white/40 mb-4">
-                {pack.creditos === -1 ? 'Clases ilimitadas' : `${pack.creditos} horas de clase`}
-              </div>
-              <p className="text-white/60 text-sm mb-8 flex-1">{pack.descripcion}</p>
-              <Button
-                className={cn("w-full", isBest && "bg-yellow-400 text-brand-dark hover:bg-yellow-300")}
-                onClick={async () => {
-                  if (!estudianteActual) return;
-                  localStorage.setItem('stripe_pending_student_id', String(estudianteActual.id));
-                  localStorage.setItem('stripe_pending_pack', JSON.stringify(pack));
-                  try {
-                    await redirectToCheckout(pack, estudianteActual.id, estudianteActual.stripe_customer_id);
-                  } catch {
-                    localStorage.removeItem('stripe_pending_student_id');
-                    alert('Error al conectar con Stripe. Inténtalo de nuevo.');
-                  }
-                }}
-              >
-                Comprar por {pack.precio}€
-              </Button>
-            </Card>
-          );
-        })}
+        {(() => {
+          const planMeta = [
+            {
+              img: '/plan-basico.png',
+              tagline: 'Ideal para empezar.',
+              precioHora: '€11,25/hora',
+              badge: null,
+              features: [
+                '4 horas de clases en directo',
+                'Acceso a foros de dudas 24/7',
+                'Seguimiento por Discord',
+                'Sin compromiso de permanencia',
+              ],
+              accentColor: 'text-brand-green',
+              btnClass: '',
+            },
+            {
+              img: '/plan-pro.png',
+              tagline: 'Para los que van en serio. Perfecto si quieres mejorar más rápido y mantener la motivación cada semana.',
+              precioHora: '€10,60/hora',
+              badge: '4 horas mensuales',
+              features: [
+                '8 horas de clases en directo',
+                'Acceso a foros de dudas 24/7',
+                'Seguimiento por Discord',
+                'Retos y rankings de estudio',
+                'Feedback personalizado de tus profes',
+              ],
+              accentColor: 'text-brand-green',
+              btnClass: '',
+            },
+            {
+              img: '/plan-premium.png',
+              tagline: 'Tu paso ilimitado al gym mental.',
+              precioHora: '€3/hora',
+              badge: 'horas ilimitadas',
+              features: [
+                'Seguimiento individualizado',
+                'Todo lo incluido en el Plan Pro',
+                'Soporte prioritario',
+              ],
+              accentColor: 'text-yellow-400',
+              btnClass: 'bg-yellow-400 text-brand-dark hover:bg-yellow-300',
+            },
+          ];
+          return CREDIT_PACKS.map((pack, i) => {
+            const meta = planMeta[i];
+            const isPopular = i === 1;
+            const isBest = i === 2;
+            return (
+              <Card key={pack.id} className={cn(
+                "relative flex flex-col p-7",
+                isPopular && "border-brand-green shadow-[0_0_30px_rgba(72,237,131,0.12)]",
+                isBest && "border-yellow-400/40 shadow-[0_0_30px_rgba(250,204,21,0.1)]"
+              )}>
+                {/* Badge top */}
+                {(isPopular || isBest) && (
+                  <span className={cn(
+                    "absolute -top-3 left-1/2 -translate-x-1/2 text-brand-dark text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider whitespace-nowrap",
+                    isPopular ? "bg-brand-green" : "bg-yellow-400"
+                  )}>
+                    {isPopular ? 'Más Popular' : 'Mejor Valor'}
+                  </span>
+                )}
+
+                {/* Icon + hours badge */}
+                <div className="flex items-start justify-between mb-4">
+                  <img src={meta.img} alt={pack.nombre} className="w-14 h-14 object-contain" />
+                  {meta.badge && (
+                    <span className={cn(
+                      "text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider",
+                      isPopular ? "bg-brand-green/15 text-brand-green border border-brand-green/30"
+                                : "bg-yellow-400/15 text-yellow-400 border border-yellow-400/30"
+                    )}>
+                      {meta.badge}
+                    </span>
+                  )}
+                </div>
+
+                {/* Name + tagline */}
+                <h3 className="text-lg font-bold mb-1">{pack.nombre}</h3>
+                <p className="text-white/50 text-xs mb-5 leading-relaxed">{meta.tagline}</p>
+
+                {/* Price */}
+                <div className="mb-5">
+                  <div className={cn("text-4xl font-bold", meta.accentColor)}>
+                    €{pack.precio}
+                  </div>
+                  <div className="text-white/40 text-xs mt-0.5">Mensual · {meta.precioHora}</div>
+                </div>
+
+                {/* Features */}
+                <ul className="space-y-2.5 mb-7 flex-1">
+                  {meta.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-sm text-white/80">
+                      <CheckCircle2 size={15} className={cn("mt-0.5 shrink-0", meta.accentColor)} />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+
+                {/* CTA */}
+                <Button
+                  className={cn("w-full", meta.btnClass)}
+                  onClick={async () => {
+                    if (!estudianteActual) return;
+                    localStorage.setItem('stripe_pending_student_id', String(estudianteActual.id));
+                    localStorage.setItem('stripe_pending_pack', JSON.stringify(pack));
+                    try {
+                      await redirectToCheckout(pack, estudianteActual.id, estudianteActual.stripe_customer_id);
+                    } catch {
+                      localStorage.removeItem('stripe_pending_student_id');
+                      alert('Error al conectar con Stripe. Inténtalo de nuevo.');
+                    }
+                  }}
+                >
+                  {isPopular ? 'Empieza con Plan Pro →' : isBest ? 'Únete al Premium →' : 'Empieza con el plan Básico →'}
+                </Button>
+              </Card>
+            );
+          });
+        })()}
       </div>
 
       {estudianteActual?.historialCompras && estudianteActual.historialCompras.length > 0 && (
