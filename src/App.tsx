@@ -659,9 +659,12 @@ export default function App() {
       });
     }
     databaseService.loadClasesPublicadas(profesores).then(clases => {
+      setClasesPublicadas(clases);
+      console.log(`[Admin] Loaded ${clases.length} clases from Supabase`);
+      // Auto-select the most recent published week to avoid timezone mismatches
       if (clases.length > 0) {
-        setClasesPublicadas(clases);
-        console.log(`[Admin] Loaded ${clases.length} clases from Supabase`);
+        const semanas = [...new Set(clases.map(c => c.semana))].sort().reverse();
+        setSemanaAdmin(semanas[0]);
       }
     }).catch(console.error);
   }, [screen]);
