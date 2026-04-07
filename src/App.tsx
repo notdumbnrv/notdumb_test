@@ -101,9 +101,18 @@ const CREDIT_PACKS: CreditPack[] = [
 ];
 
 // ─── WEEK HELPERS ─────────────────────────────────────────────────────────────
-function nextFacturaId(): string {
-  const prefix  = localStorage.getItem('factura_serie_prefix') || 'A';
-  const anio    = localStorage.getItem('factura_serie_anio')   || String(new Date().getFullYear());
+async function nextFacturaId(): Promise<string> {
+  const prefix = localStorage.getItem('factura_serie_prefix') || 'A';
+  const anio   = localStorage.getItem('factura_serie_anio')   || String(new Date().getFullYear());
+  if (supabase) {
+    // Use Supabase count as source of truth
+    const { count } = await supabase
+      .from('facturas')
+      .select('*', { count: 'exact', head: true });
+    const n = (count ?? 0) + 1;
+    return `${prefix}${anio}-${n}`;
+  }
+  // Fallback: localStorage counter
   const counter = Number(localStorage.getItem('factura_serie_contador') || '1');
   localStorage.setItem('factura_serie_contador', String(counter + 1));
   return `${prefix}${anio}-${counter}`;
@@ -4627,9 +4636,9 @@ export default function App() {
 
                     <div className="flex gap-4 pt-4">
                       <Button variant="secondary" className="flex-1" onClick={() => setShowAddFactura(false)}>Cancelar</Button>
-                      <Button className="flex-1 bg-brand-green text-brand-dark" onClick={() => {
+                      <Button className="flex-1 bg-brand-green text-brand-dark" onClick={async () => {
                         const factura: Factura = {
-                          id: nextFacturaId(),
+                          id: await nextFacturaId(),
                           fecha: new Date().toISOString(),
                           monto: newFactura.monto,
                           url: '#',
@@ -5839,11 +5848,11 @@ export default function App() {
                   </div>
                   <div className="flex gap-4 pt-4">
                     <Button variant="secondary" className="flex-1" onClick={() => setShowCreateProfInvoice(false)}>Cancelar</Button>
-                    <Button className="flex-1 bg-brand-green text-brand-dark" onClick={() => {
+                    <Button className="flex-1 bg-brand-green text-brand-dark" onClick={async () => {
                       const prof = profesores.find(p => p.id === selectedProfesorId);
                       if (prof) {
                         const nueva: Factura = {
-                          id: nextFacturaId(),
+                          id: await nextFacturaId(),
                           fecha: newProfInvoice.fecha,
                           monto: newProfInvoice.monto,
                           url: '#',
