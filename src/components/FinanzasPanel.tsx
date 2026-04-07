@@ -73,7 +73,7 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
 
   // Serie de facturación (localStorage)
   const [seriePrefix, setSeriePrefix] = useState<string>(
-    () => localStorage.getItem('factura_serie_prefix') || 'ND'
+    () => localStorage.getItem('factura_serie_prefix') || 'A'
   );
   const [serieAnio, setSerieAnio] = useState<string>(
     () => localStorage.getItem('factura_serie_anio') || String(new Date().getFullYear())
@@ -238,7 +238,7 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
         <Card className="border-brand-green/20 bg-brand-green/5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm flex items-center gap-2"><Settings size={14} className="text-brand-green" /> Configuración de Serie de Facturas</h3>
-            <span className="text-xs text-white/40">Ejemplo: <span className="font-mono text-brand-green">{seriePrefix}-{serieAnio}-{String(serieContador).padStart(3, '0')}</span></span>
+            <span className="text-xs text-white/40">Ejemplo: <span className="font-mono text-brand-green">{seriePrefix}{serieAnio}-{serieContador}</span></span>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
@@ -254,7 +254,7 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
               <input type="number" min={1} value={serieContador} onChange={e => setSerieContador(Number(e.target.value))} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-green/50 font-mono" />
             </div>
           </div>
-          <p className="text-[10px] text-white/30">La próxima factura generada tendrá el ID: <span className="font-mono text-white/60">{seriePrefix}-{serieAnio}-{String(serieContador).padStart(3, '0')}</span></p>
+          <p className="text-[10px] text-white/30">La próxima factura generada tendrá el ID: <span className="font-mono text-white/60">{seriePrefix}{serieAnio}-{serieContador}</span></p>
           <div className="flex gap-2">
             <Button onClick={guardarSerie} className="text-sm">Guardar configuración</Button>
             <Button variant="secondary" onClick={() => setShowConfig(false)} className="text-sm">Cancelar</Button>

@@ -101,6 +101,14 @@ const CREDIT_PACKS: CreditPack[] = [
 ];
 
 // ─── WEEK HELPERS ─────────────────────────────────────────────────────────────
+function nextFacturaId(): string {
+  const prefix  = localStorage.getItem('factura_serie_prefix') || 'A';
+  const anio    = localStorage.getItem('factura_serie_anio')   || String(new Date().getFullYear());
+  const counter = Number(localStorage.getItem('factura_serie_contador') || '1');
+  localStorage.setItem('factura_serie_contador', String(counter + 1));
+  return `${prefix}${anio}-${counter}`;
+}
+
 function getMondayISO(date = new Date()): string {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -4621,7 +4629,7 @@ export default function App() {
                       <Button variant="secondary" className="flex-1" onClick={() => setShowAddFactura(false)}>Cancelar</Button>
                       <Button className="flex-1 bg-brand-green text-brand-dark" onClick={() => {
                         const factura: Factura = {
-                          id: `FAC-${Date.now().toString().slice(-6)}`,
+                          id: nextFacturaId(),
                           fecha: new Date().toISOString(),
                           monto: newFactura.monto,
                           url: '#',
@@ -5835,7 +5843,7 @@ export default function App() {
                       const prof = profesores.find(p => p.id === selectedProfesorId);
                       if (prof) {
                         const nueva: Factura = {
-                          id: `FAC-P-${Date.now()}`,
+                          id: nextFacturaId(),
                           fecha: newProfInvoice.fecha,
                           monto: newProfInvoice.monto,
                           url: '#',
