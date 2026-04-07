@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
   if (session.invoice) {
     try {
       const inv = await stripe.invoices.retrieve(session.invoice as string);
-      facturaStripeUrl = inv.hosted_invoice_url ?? null;
+      facturaStripeUrl = inv.invoice_pdf ?? inv.hosted_invoice_url ?? null;
     } catch (err) {
       console.error('[stripe-webhook] Error recuperando factura Stripe:', err);
     }
@@ -182,7 +182,12 @@ Deno.serve(async (req) => {
   });
 
   // ── 3. Crear factura ────────────────────────────────────────────────────────
-  const facturaId = `FAC-${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2,'0')}-${session.id.slice(-6).toUpperCase()}`;
+  const prefix = 'A';
+  const anio   = ahora.getFullYear();
+  const { count: facturaCount } = await supabase
+    .from('facturas')
+    .select('*', { count: 'exact', head: true });
+  const facturaId = `${prefix}${anio}-${(facturaCount ?? 0) + 1}`;
   await supabase.from('facturas').insert({
     id:                       facturaId,
     estudiante_id:            student.id,
