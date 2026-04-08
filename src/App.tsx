@@ -1929,10 +1929,7 @@ export default function App() {
         animate={{ scale: 1, opacity: 1 }}
         className="space-y-4"
       >
-        <h1 className="text-6xl md:text-8xl font-black tracking-tighter">
-          <span className="text-brand-green">not</span>Dumb
-        </h1>
-        <p className="text-xl text-white/40 font-medium">El gimnasio para tu cerebro. Entrena tus asignaturas.</p>
+        <img src="/logo.png" alt="notDumb" className="h-28 md:h-36 mx-auto object-contain" />
       </motion.div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
@@ -2065,7 +2062,8 @@ export default function App() {
   );
   const renderLoginAdmin = () => (
     <Card className="max-w-md mx-auto space-y-6">
-      <div className="text-center space-y-2">
+      <div className="text-center space-y-3">
+        <img src="/logo-compact.png" alt="notDumb" className="h-8 mx-auto object-contain" />
         <h2 className="text-2xl font-bold">Acceso Administrador</h2>
         <p className="text-white/40 text-sm">Introduce tu contraseña de gestión</p>
       </div>
@@ -3071,14 +3069,17 @@ export default function App() {
   const renderLoginAlumno = () => {
     return (
       <Card className="max-w-lg mx-auto">
+        <div className="flex justify-center mb-6">
+          <img src="/logo-compact.png" alt="notDumb" className="h-8 object-contain" />
+        </div>
         <div className="flex gap-4 mb-8 border-b border-white/10">
-          <button 
+          <button
             onClick={() => setIsRegister(false)}
             className={cn("pb-4 px-4 font-semibold transition-colors", !isRegister ? "text-brand-green border-b-2 border-brand-green" : "text-white/40")}
           >
             Iniciar Sesión
           </button>
-          <button 
+          <button
             onClick={() => setIsRegister(true)}
             className={cn("pb-4 px-4 font-semibold transition-colors", isRegister ? "text-brand-green border-b-2 border-brand-green" : "text-white/40")}
           >
@@ -6524,10 +6525,7 @@ export default function App() {
       >
         <div className="p-6 flex items-center justify-between">
           {!sidebarCollapsed && (
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-brand-green rounded-lg flex items-center justify-center text-brand-dark font-black">N</div>
-              <span className="font-black text-xl tracking-tighter">NOTDUMB</span>
-            </div>
+            <img src="/logo-compact.png" alt="notDumb" className="h-7 object-contain" />
           )}
           <button 
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
