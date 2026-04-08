@@ -374,6 +374,7 @@ export default function App() {
   const [showConfirmDeleteClase, setShowConfirmDeleteClase] = useState<number | null>(null);
   const [solicitudesSubTab, setSolicitudesSubTab] = useState<'todas' | 'necesitan' | 'no-necesitan'>('todas');
   const [otroTemaTexto, setOtroTemaTexto] = useState('');
+  const [usoOtroTema, setUsoOtroTema] = useState(false);
   const [otraAsignaturaTexto, setOtraAsignaturaTexto] = useState('');
   const [otrosSubtemasMap, setOtrosSubtemasMap] = useState<Record<string, string>>({});
   const [solicitudesSearch, setSolicitudesSearch] = useState('');
@@ -3472,10 +3473,13 @@ export default function App() {
             onClick={() => {
               if (requestData.temas.includes('__otro__')) {
                 const temaPersonalizado = otroTemaTexto.trim();
+                console.log('[Otro Tema] temaPersonalizado:', temaPersonalizado);
                 setRequestData({ ...requestData, temas: [temaPersonalizado], subtemas: [{ bloque: 'General', tema: temaPersonalizado, subtema: temaPersonalizado }] });
                 setOtroTemaTexto('');
+                setUsoOtroTema(true);
                 setScreen('detalles');
               } else {
+                setUsoOtroTema(false);
                 setRequestData({ ...requestData, subtemas: [] });
                 setScreen('subtemas');
               }
@@ -3628,6 +3632,7 @@ export default function App() {
                   }
                   return { bloque: bloque || 'General', tema, subtema: subtema.trim() };
                 });
+              console.log('[Otro Subtema] extras:', JSON.stringify(extras));
               setRequestData(prev => ({ ...prev, subtemas: [...prev.subtemas, ...extras] }));
               setOtrosSubtemasMap({});
               setScreen('detalles');
@@ -3805,7 +3810,7 @@ export default function App() {
           <Button variant="secondary" className="flex-1" onClick={() => {
             const esPersonalizada = !Object.keys(TEMARIOS).includes(requestData.asignatura);
             if (esPersonalizada) setScreen('asignatura');
-            else if (requestData.temas.includes('__otro__')) setScreen('temas');
+            else if (usoOtroTema) setScreen('temas');
             else setScreen('subtemas');
           }}>Atrás</Button>
           <Button
@@ -3814,20 +3819,33 @@ export default function App() {
               const urgente = requestData.fechaExamen ? (new Date(requestData.fechaExamen).getTime() - Date.now()) <= 7 * 24 * 60 * 60 * 1000 : false;
               
               const newTemas: TemaData[] = [];
-              
+
+              console.log('[Submit Detalles] requestData.subtemas:', JSON.stringify(requestData.subtemas));
+              console.log('[Submit Detalles] requestData.temas:', JSON.stringify(requestData.temas));
+
               // Agrupar subtemas por Tema real (no por bloque)
               const subtemasPorTema: Record<string, string[]> = {};
               requestData.subtemas.forEach(s => {
+                if (!s.tema) {
+                  console.warn('[Submit Detalles] subtema sin tema, ignorando:', s);
+                  return;
+                }
                 if (!subtemasPorTema[s.tema]) subtemasPorTema[s.tema] = [];
-                subtemasPorTema[s.tema].push(s.subtema);
+                subtemasPorTema[s.tema].push(s.subtema || s.tema);
               });
 
+              console.log('[Submit Detalles] subtemasPorTema:', JSON.stringify(subtemasPorTema));
+
               Object.entries(subtemasPorTema).forEach(([tema, subs]) => {
+                if (!tema || tema === 'undefined') {
+                  console.warn('[Submit Detalles] tema inválido, ignorando:', tema);
+                  return;
+                }
                 newTemas.push({
                   curso: estudianteActual!.curso,
                   asignatura: requestData.asignatura,
                   tema: tema,
-                  subtemas: subs,
+                  subtemas: subs.filter(Boolean),
                   nota: requestData.nivel,
                   horas: requestData.horas,
                   fechaExamen: requestData.fechaExamen || null,

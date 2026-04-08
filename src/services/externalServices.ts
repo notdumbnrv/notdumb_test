@@ -372,6 +372,11 @@ export const databaseService = {
 
   async saveRequest(studentId: string, request: TemaData): Promise<void> {
     if (!supabase) return;
+    console.log('[saveRequest] tema:', request.tema, '| subtemas:', request.subtemas);
+    if (!request.tema || request.tema === 'undefined') {
+      console.error('[saveRequest] tema inválido, no se guarda:', request);
+      return;
+    }
     const { error } = await supabase.from('requests').insert({
       student_id:    studentId,
       curso:         request.curso,
