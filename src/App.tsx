@@ -4244,6 +4244,17 @@ export default function App() {
                             )}>
                               <div className="truncate">{c.asignatura}</div>
                               <div className="opacity-60 truncate">{c.profesor.nombre}</div>
+                              {c.meetLink && (
+                                <a
+                                  href={c.meetLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={e => e.stopPropagation()}
+                                  className="block truncate underline opacity-70 hover:opacity-100 mt-0.5"
+                                >
+                                  🔗 Meet
+                                </a>
+                              )}
                               <div className="mt-1 flex justify-between items-center">
                                 <span>{ocupacion}/{c.capacidadMax}👥</span>
                                 {c.estado === 'llena' && <span>🔒</span>}
