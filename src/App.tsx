@@ -4192,51 +4192,76 @@ export default function App() {
     </div>
   );
 
-  const renderCRMHorario = () => (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h3 className="text-xl font-bold">Horario Semanal Consolidado</h3>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={exportarPNG} className="text-xs py-2"><ImageIcon size={14} /> Descargar</Button>
-          <Button variant="secondary" onClick={exportarExcel} className="text-xs py-2"><FileText size={14} /> Excel</Button>
+  const renderCRMHorario = () => {
+    const semanasDisponibles = [...new Set(clasesPublicadas.map(c => c.semana))].sort().reverse();
+    const semanaActiva = semanasDisponibles.includes(semanaAdmin) ? semanaAdmin : (semanasDisponibles[0] ?? semanaAdmin);
+    const clasesEsteHorario = clasesPublicadas.filter(c => c.semana === semanaActiva && c.estado !== 'cancelada');
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap justify-between items-center gap-4">
+          <h3 className="text-xl font-bold">Horario Semanal Consolidado</h3>
+          <div className="flex gap-2 items-center flex-wrap">
+            <select
+              value={semanaActiva}
+              onChange={e => setSemanaAdmin(e.target.value)}
+              className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-brand-green/50"
+            >
+              {semanasDisponibles.map(s => (
+                <option key={s} value={s} className="bg-brand-dark">Semana del {s}</option>
+              ))}
+            </select>
+            <Button variant="secondary" onClick={exportarPNG} className="text-xs py-2"><ImageIcon size={14} /> PNG</Button>
+            <Button variant="secondary" onClick={exportarExcel} className="text-xs py-2"><FileText size={14} /> Excel</Button>
+          </div>
         </div>
-      </div>
-      
-      <div className="overflow-x-auto bg-white/5 p-4 rounded-2xl border border-white/10">
-        <div className="grid grid-cols-6 gap-2 min-w-[900px]">
-          <div className="bg-white/10 p-4 rounded-xl flex items-center justify-center font-bold text-white/40">Hora</div>
-          {DIAS.map(d => <div key={d} className="bg-white/10 p-4 rounded-xl text-center font-bold text-brand-green">{d}</div>)}
-          
-          {HORAS.map(hora => (
-            <React.Fragment key={hora}>
-              <div className="bg-white/5 p-4 rounded-xl flex items-center justify-center font-bold text-white/20 text-xs">{hora}</div>
-              {DIAS.map(dia => {
-                const slot = `${dia}-${hora}`;
-                const clases = clasesPlanificadas.filter(c => c.slot === slot);
-                return (
-                  <div key={slot} className="min-h-[100px] p-2 bg-white/5 rounded-xl border border-white/5 space-y-1">
-                    {clases.map((c, idx) => (
-                      <div key={idx} className={cn(
-                        "p-1.5 rounded-lg text-[8px] font-bold leading-tight",
-                        c.esIndividual ? "bg-amber-500 text-black" : "bg-brand-green text-brand-dark"
-                      )}>
-                        <div className="truncate">{c.asignatura}</div>
-                        <div className="opacity-60 truncate">{c.profesor.nombre}</div>
-                        <div className="mt-1 flex justify-between items-center">
-                          <span>{c.capacidad}👥</span>
-                          {c.urgente && <span className="text-red-600">⚠️</span>}
-                        </div>
+
+        {clasesEsteHorario.length === 0 ? (
+          <Card className="p-12 text-center text-white/30 italic">
+            No hay clases publicadas para esta semana.
+          </Card>
+        ) : (
+          <div className="overflow-x-auto bg-white/5 p-4 rounded-2xl border border-white/10">
+            <div className="grid grid-cols-6 gap-2 min-w-[900px]">
+              <div className="bg-white/10 p-4 rounded-xl flex items-center justify-center font-bold text-white/40 text-sm">Hora</div>
+              {DIAS.map(d => <div key={d} className="bg-white/10 p-4 rounded-xl text-center font-bold text-brand-green text-sm">{d}</div>)}
+
+              {HORAS.map(hora => (
+                <React.Fragment key={hora}>
+                  <div className="bg-white/5 p-4 rounded-xl flex items-center justify-center font-bold text-white/20 text-xs">{hora}</div>
+                  {DIAS.map(dia => {
+                    const slot = `${dia}-${hora}`;
+                    const clases = clasesEsteHorario.filter(c => c.slot === slot);
+                    return (
+                      <div key={slot} className="min-h-[100px] p-2 bg-white/5 rounded-xl border border-white/5 space-y-1">
+                        {clases.map((c, idx) => {
+                          const ocupacion = c.reservas.length;
+                          const llena = ocupacion >= c.capacidadMax;
+                          return (
+                            <div key={idx} className={cn(
+                              "p-1.5 rounded-lg text-[8px] font-bold leading-tight",
+                              llena ? "bg-amber-500 text-black" : "bg-brand-green text-brand-dark"
+                            )}>
+                              <div className="truncate">{c.asignatura}</div>
+                              <div className="opacity-60 truncate">{c.profesor.nombre}</div>
+                              <div className="mt-1 flex justify-between items-center">
+                                <span>{ocupacion}/{c.capacidadMax}👥</span>
+                                {c.estado === 'llena' && <span>🔒</span>}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </React.Fragment>
-          ))}
-        </div>
+                    );
+                  })}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderStudentDetail = () => {
     const est = estudiantes.find(e => e.id === selectedStudentId);
