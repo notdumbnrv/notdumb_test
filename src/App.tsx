@@ -77,7 +77,8 @@ import {
   Compra,
   ClasePublicada,
   ReservaClase,
-  ListaEsperaEntry
+  ListaEsperaEntry,
+  Reserva,
 } from './types';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -803,15 +804,14 @@ export default function App() {
         }
       });
 
-    // 3. Requests → temas con archivos (apuntes del alumno)
+    // 3. Requests → solicitudes de planificación
     supabase
       .from('requests')
       .select('*')
       .eq('student_id', selectedStudentId)
       .then(({ data, error }) => {
         if (error) { console.error('[Admin Ficha] requests error:', error.message); return; }
-        if (!data || data.length === 0) return;
-        const temas = data.map((r: any) => ({
+        const temas = (data || []).map((r: any) => ({
           curso:        r.curso         || '',
           asignatura:   r.asignatura    || '',
           tema:         r.tema          || '',
@@ -825,8 +825,39 @@ export default function App() {
           archivos:     r.archivos      || [],
           sinApuntes:   false,
         }));
+        console.log('[Admin Ficha] solicitudes cargadas:', temas.length);
         setEstudiantes(prev => prev.map(e =>
           e.id === selectedStudentId ? { ...e, temas } : e
+        ));
+      });
+
+    // 4. Reservas → historial de clases reservadas (join con clases_publicadas)
+    supabase
+      .from('reservas')
+      .select('*, clases_publicadas(asignatura, slot, semana, profesor_nombre, meet_link)')
+      .eq('estudiante_id', selectedStudentId)
+      .order('fecha_clase', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) { console.error('[Admin Ficha] reservas error:', error.message); return; }
+        const reservas: Reserva[] = (data || []).map((r: any) => {
+          const cp = r.clases_publicadas || {};
+          const slot: string = cp.slot || '';
+          const hora = slot.includes('-') ? slot.split('-')[1] : '';
+          const fechaClase = r.fecha_clase ? new Date(r.fecha_clase) : null;
+          return {
+            id:         r.id,
+            claseId:    r.clase_id,
+            fecha:      fechaClase ? fechaClase.toISOString().split('T')[0] : (cp.semana || ''),
+            hora:       hora,
+            asignatura: cp.asignatura || '',
+            profesor:   cp.profesor_nombre || '',
+            link:       cp.meet_link || '',
+            estado:     r.estado || 'confirmada',
+          };
+        });
+        console.log('[Admin Ficha] reservas cargadas:', reservas.length);
+        setEstudiantes(prev => prev.map(e =>
+          e.id === selectedStudentId ? { ...e, reservas } : e
         ));
       });
   }, [adminTab, selectedStudentId]);
@@ -4455,19 +4486,24 @@ export default function App() {
                     <div className="flex justify-between items-start">
                       <div>
                         <p className="font-bold text-brand-green">{t.asignatura}</p>
-                        <p className="text-xs text-white/40">Nivel: {t.nota}/10 • {t.horas} horas solicitadas</p>
+                        <p className="text-sm font-medium text-white/80">{t.tema}</p>
+                        <p className="text-xs text-white/40 mt-0.5">Nivel: {t.nota}/10 · {t.horas}h solicitadas{t.urgente ? ' · ⚡ Urgente' : ''}</p>
                       </div>
-                      <span className="text-[10px] bg-white/10 px-2 py-1 rounded font-bold uppercase">
-                        Examen: {new Date(t.fechaExamen || '').toLocaleDateString()}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(t.subtemas || []).map((st, j) => (
-                        <span key={j} className="text-[10px] bg-brand-green/5 text-brand-green/60 px-2 py-0.5 rounded border border-brand-green/10">
-                          {st}
+                      {t.fechaExamen && (
+                        <span className="text-[10px] bg-white/10 px-2 py-1 rounded font-bold uppercase shrink-0">
+                          Examen: {new Date(t.fechaExamen).toLocaleDateString('es-ES')}
                         </span>
-                      ))}
+                      )}
                     </div>
+                    {(t.subtemas || []).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {(t.subtemas || []).map((st, j) => (
+                          <span key={j} className="text-[10px] bg-brand-green/5 text-brand-green/60 px-2 py-0.5 rounded border border-brand-green/10">
+                            {st}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
                 {(est.temas || []).length === 0 && (
