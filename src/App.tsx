@@ -6424,15 +6424,26 @@ export default function App() {
   };
 
   const renderClasesPublicadas = () => {
-    const clasesEstaSemanAdmin = clasesPublicadas.filter(c => c.semana === semanaAdmin);
+    const clasesEstaSemanAdmin = clasesPublicadas.filter(c =>
+      c.semana === semanaAdmin &&
+      (diaHorarioAdmin === 'Todos' || c.slot.startsWith(diaHorarioAdmin + '-'))
+    );
     return (
       <div className="space-y-8">
         {/* Week nav + publish button */}
         <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <Button variant="secondary" className="p-2" onClick={() => setSemanaAdmin(s => addWeeks(s, -1))}><ChevronLeft size={18} /></Button>
             <span className="text-sm font-bold text-white/60 min-w-[200px] text-center">Semana {formatSemana(semanaAdmin)}</span>
             <Button variant="secondary" className="p-2" onClick={() => setSemanaAdmin(s => addWeeks(s, 1))}><ChevronRight size={18} /></Button>
+            <select
+              value={diaHorarioAdmin}
+              onChange={e => setDiaHorarioAdmin(e.target.value)}
+              className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-brand-green/50"
+            >
+              <option value="Todos" className="bg-brand-dark">Todos los días</option>
+              {DIAS.map(d => <option key={d} value={d} className="bg-brand-dark">{d}</option>)}
+            </select>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={refreshMeetLinks} disabled={isRefreshingMeet} title="Re-fetch clases desde Supabase para obtener los links de Meet actualizados">
