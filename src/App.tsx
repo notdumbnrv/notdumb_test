@@ -346,6 +346,7 @@ export default function App() {
   });
   const [semanaAdmin, setSemanaAdmin] = useState<string>(() => getMondayISO());
   const [semanaAlumno, setSemanaAlumno] = useState<string>(() => getMondayISO());
+  const [diaHorarioAdmin, setDiaHorarioAdmin] = useState<string>('Lunes');
   const [showPublicarClase, setShowPublicarClase] = useState(false);
   const [nuevaClaseForm, setNuevaClaseForm] = useState({
     asignatura: '',
@@ -493,6 +494,7 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isRegister, setIsRegister] = useState(false);
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
   const [loadingPreviousNotes, setLoadingPreviousNotes] = useState(false);
   const [forgotPasswordSent, setForgotPasswordSent] = useState(false);
   const [recoveryData, setRecoveryData] = useState({ newPassword: '', confirmPassword: '' });
@@ -974,6 +976,10 @@ export default function App() {
     }
     if (menorEdad && (!tutorNombre || !tutorEmail)) {
       alert('Por favor, completa los datos del tutor legal (Nombre y Email 1 son obligatorios)');
+      return;
+    }
+    if (!aceptaTerminos) {
+      alert('Debes aceptar los términos y condiciones para registrarte.');
       return;
     }
     if (estudiantes.some(e => e.email === email)) {
@@ -2728,9 +2734,17 @@ export default function App() {
             </h3>
             <div className="space-y-2">
               {historial.map(({ reserva, clase }) => (
-                <Card key={reserva.id} className="flex justify-between items-center py-3">
-                  <span className="text-sm">{clase.asignatura} · {clase.slot} · {clase.semana}</span>
-                  <span className={cn("text-xs font-bold",
+                <Card key={reserva.id} className="flex justify-between items-center py-3 gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white">{clase.asignatura}</span>
+                      {(clase.subtema || clase.tema) && (
+                        <span className="text-xs text-white/40">· {clase.subtema || clase.tema}</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-white/30 mt-0.5">{clase.slot} · Semana {clase.semana}</div>
+                  </div>
+                  <span className={cn("text-xs font-bold shrink-0",
                     reserva.estado === 'asistida'  ? 'text-brand-green' :
                     reserva.estado === 'ausente'   ? 'text-red-400' :
                                                      'text-white/40'
@@ -2958,84 +2972,90 @@ export default function App() {
   const renderMenuAlumnoPrueba = () => (
     <div className="max-w-md mx-auto space-y-8 py-12">
       <div className="text-center space-y-4">
-        <h2 className="text-3xl font-bold">Menú <span className="text-brand-green">Alumno Prueba</span></h2>
-        <p className="text-white/60">Hola, {estudianteActual?.nombre.split(' ')[0]}</p>
+        <h2 className="text-3xl font-bold">Hola, <span className="text-brand-green">{estudianteActual?.nombre.split(' ')[0]}</span> 👋</h2>
+        <p className="text-white/40 text-sm">Alumno de prueba</p>
       </div>
-      
-      <div className="grid grid-cols-1 gap-4">
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('perfil')}>
-          <User size={20} /> Mi Perfil
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-solicitudes')}>
-          <FileText size={20} /> Ver mis solicitudes de clase
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('horario-semanal')}>
-          <Calendar size={20} /> Ver clases de la semana para reservar
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-reservas')}>
-          <CheckCircle2 size={20} /> Mis reservas
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('tienda')}>
-          <Settings size={20} /> Compra y créditos
-        </Button>
-        <Button
-          variant="secondary"
-          className="w-full py-6"
-          disabled={!!estudianteActual?.temas?.length}
-          onClick={() => {
-            setRequestData(INITIAL_REQUEST_DATA);
-            setScreen('disponibilidad');
-          }}
-        >
-          <Plus size={20} />
-          {estudianteActual?.temas?.length ? 'Clase de prueba ya solicitada' : 'Solicitar clase de prueba'}
-        </Button>
-        <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
+
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { icon: Calendar, label: 'Horario', action: () => setScreen('horario-semanal'), primary: true },
+          { icon: CheckCircle2, label: 'Mis reservas', action: () => setScreen('mis-reservas') },
+          { icon: ShoppingBag, label: 'Créditos', action: () => setScreen('tienda') },
+          { icon: FileText, label: 'Solicitudes', action: () => setScreen('mis-solicitudes') },
+          { icon: User, label: 'Mi perfil', action: () => setScreen('perfil') },
+          {
+            icon: Plus,
+            label: estudianteActual?.temas?.length ? 'Prueba solicitada' : 'Solicitar prueba',
+            action: () => { if (!estudianteActual?.temas?.length) { setRequestData(INITIAL_REQUEST_DATA); setScreen('disponibilidad'); } },
+            disabled: !!estudianteActual?.temas?.length
+          },
+        ].map(({ icon: Icon, label, action, primary, disabled }) => (
+          <button
+            key={label}
+            onClick={action}
+            disabled={disabled}
+            className={cn(
+              "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all aspect-square",
+              primary
+                ? "bg-brand-green text-brand-dark border-brand-green font-bold hover:brightness-110"
+                : disabled
+                  ? "bg-white/5 border-white/5 text-white/20 cursor-not-allowed"
+                  : "bg-white/5 border-white/10 text-white hover:bg-white/10 hover:border-brand-green/30"
+            )}
+          >
+            <Icon size={28} />
+            <span className="text-xs font-bold text-center leading-tight">{label}</span>
+          </button>
+        ))}
       </div>
+
+      <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
     </div>
   );
 
   const renderMenuAlumnoRecurrente = () => (
     <div className="max-w-md mx-auto space-y-8 py-12">
       <div className="text-center space-y-4">
-        <h2 className="text-3xl font-bold">Menú <span className="text-brand-green">Alumno Recurrente</span></h2>
-        <p className="text-white/60">Hola, {estudianteActual?.nombre.split(' ')[0]}</p>
+        <h2 className="text-3xl font-bold">Hola, <span className="text-brand-green">{estudianteActual?.nombre.split(' ')[0]}</span> 👋</h2>
+        <p className="text-white/40 text-sm">Alumno recurrente</p>
       </div>
-      
-      <div className="grid grid-cols-1 gap-4">
-        <Button className="w-full py-6" onClick={() => setScreen('horario-semanal')}>
-          <Calendar size={20} /> Ver clases de la semana
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-reservas')}>
-          <CheckCircle2 size={20} /> Mis reservas
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => {
-          setRequestData(INITIAL_REQUEST_DATA);
-          setScreen('disponibilidad');
-        }}>
-          <Plus size={20} /> Solicitar clases (planificador)
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('tienda')}>
-          <Settings size={20} /> Compra y créditos
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('perfil')}>
-          <User size={20} /> Mi Perfil
-        </Button>
-        <Button variant="secondary" className="w-full py-6" onClick={() => setScreen('mis-solicitudes')}>
-          <FileText size={20} /> Mis solicitudes
-        </Button>
-        <Button variant="secondary" className="w-full py-3 border-white/5 text-white/40 hover:text-white/70" onClick={() => {
-          if (window.confirm('¿Confirmas que esta semana no necesitas clase?')) {
-            const updated = { ...estudianteActual!, noNecesitaClase: true, temas: [] };
-            setEstudianteActual(updated);
-            setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
-            alert('Anotado. ¡Hasta la semana que viene!');
-          }
-        }}>
-          Esta semana no necesito clase
-        </Button>
-        <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
+
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { icon: Calendar, label: 'Horario', action: () => setScreen('horario-semanal'), primary: true },
+          { icon: CheckCircle2, label: 'Mis reservas', action: () => setScreen('mis-reservas') },
+          { icon: ShoppingBag, label: 'Créditos', action: () => setScreen('tienda') },
+          { icon: Plus, label: 'Solicitar clase', action: () => { setRequestData(INITIAL_REQUEST_DATA); setScreen('disponibilidad'); } },
+          { icon: User, label: 'Mi perfil', action: () => setScreen('perfil') },
+          { icon: FileText, label: 'Solicitudes', action: () => setScreen('mis-solicitudes') },
+        ].map(({ icon: Icon, label, action, primary }) => (
+          <button
+            key={label}
+            onClick={action}
+            className={cn(
+              "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all aspect-square",
+              primary
+                ? "bg-brand-green text-brand-dark border-brand-green font-bold hover:brightness-110"
+                : "bg-white/5 border-white/10 text-white hover:bg-white/10 hover:border-brand-green/30"
+            )}
+          >
+            <Icon size={28} />
+            <span className="text-xs font-bold text-center leading-tight">{label}</span>
+          </button>
+        ))}
       </div>
+
+      <Button variant="secondary" className="w-full border-white/5 text-white/40 hover:text-white/70" onClick={() => {
+        if (window.confirm('¿Confirmas que esta semana no necesitas clase?')) {
+          const updated = { ...estudianteActual!, noNecesitaClase: true, temas: [] };
+          setEstudianteActual(updated);
+          setEstudiantes(prev => prev.map(e => e.id === updated.id ? updated : e));
+          alert('Anotado. ¡Hasta la semana que viene!');
+        }
+      }}>
+        Esta semana no necesito clase
+      </Button>
+      <Button variant="danger" className="w-full" onClick={logout}>Cerrar Sesión</Button>
     </div>
   );
 
@@ -3204,8 +3224,29 @@ export default function App() {
               </div>
             )}
 
+            <div className="flex items-start gap-3 p-4 bg-white/5 rounded-xl border border-white/10">
+              <input
+                type="checkbox"
+                id="terminos"
+                checked={aceptaTerminos}
+                onChange={(e) => setAceptaTerminos(e.target.checked)}
+                className="w-5 h-5 accent-brand-green mt-0.5 shrink-0 cursor-pointer"
+              />
+              <label htmlFor="terminos" className="text-sm text-white/70 cursor-pointer leading-snug">
+                He leído y acepto los{' '}
+                <a href="https://notdumb.es/terminos" target="_blank" rel="noreferrer" className="text-brand-green underline hover:brightness-110">
+                  términos y condiciones
+                </a>
+                {' '}y la{' '}
+                <a href="https://notdumb.es/privacidad" target="_blank" rel="noreferrer" className="text-brand-green underline hover:brightness-110">
+                  política de privacidad
+                </a>
+                . Si soy menor de edad, confirmo que mi tutor/a legal ha dado su consentimiento.
+              </label>
+            </div>
+
             <div className="flex gap-4 pt-4">
-              <Button className="flex-1" onClick={handleRegisterAlumno}>Registrarse</Button>
+              <Button className="flex-1" onClick={handleRegisterAlumno} disabled={!aceptaTerminos}>Registrarse</Button>
               <Button variant="secondary" onClick={() => setScreen('inicial')}>Volver</Button>
             </div>
           </div>
@@ -4196,6 +4237,12 @@ export default function App() {
     const semanasDisponibles = [...new Set(clasesPublicadas.map(c => c.semana))].sort().reverse();
     const semanaActiva = semanasDisponibles.includes(semanaAdmin) ? semanaAdmin : (semanasDisponibles[0] ?? semanaAdmin);
     const clasesEsteHorario = clasesPublicadas.filter(c => c.semana === semanaActiva && c.estado !== 'cancelada');
+    const clasesDia = clasesEsteHorario.filter(c => c.slot.startsWith(diaHorarioAdmin + '-'));
+    const clasesDiaOrdenadas = [...clasesDia].sort((a, b) => {
+      const horaA = a.slot.split('-')[1] || '';
+      const horaB = b.slot.split('-')[1] || '';
+      return horaA.localeCompare(horaB);
+    });
 
     return (
       <div className="space-y-6">
@@ -4216,58 +4263,72 @@ export default function App() {
           </div>
         </div>
 
+        {/* Tabs por día */}
+        <div className="flex gap-2 flex-wrap">
+          {DIAS.map(dia => (
+            <button
+              key={dia}
+              onClick={() => setDiaHorarioAdmin(dia)}
+              className={cn(
+                "px-5 py-2 rounded-xl text-sm font-bold transition-all",
+                diaHorarioAdmin === dia
+                  ? "bg-brand-green text-brand-dark"
+                  : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white"
+              )}
+            >
+              {dia}
+            </button>
+          ))}
+        </div>
+
         {clasesEsteHorario.length === 0 ? (
           <Card className="p-12 text-center text-white/30 italic">
             No hay clases publicadas para esta semana.
           </Card>
+        ) : clasesDiaOrdenadas.length === 0 ? (
+          <Card className="p-12 text-center text-white/30 italic">
+            No hay clases el {diaHorarioAdmin}.
+          </Card>
         ) : (
-          <div className="overflow-x-auto bg-white/5 p-4 rounded-2xl border border-white/10">
-            <div className="grid grid-cols-6 gap-2 min-w-[900px]">
-              <div className="bg-white/10 p-4 rounded-xl flex items-center justify-center font-bold text-white/40 text-sm">Hora</div>
-              {DIAS.map(d => <div key={d} className="bg-white/10 p-4 rounded-xl text-center font-bold text-brand-green text-sm">{d}</div>)}
-
-              {HORAS.map(hora => (
-                <React.Fragment key={hora}>
-                  <div className="bg-white/5 p-4 rounded-xl flex items-center justify-center font-bold text-white/20 text-xs">{hora}</div>
-                  {DIAS.map(dia => {
-                    const slot = `${dia}-${hora}`;
-                    const clases = clasesEsteHorario.filter(c => c.slot === slot);
-                    return (
-                      <div key={slot} className="min-h-[100px] p-2 bg-white/5 rounded-xl border border-white/5 space-y-1">
-                        {clases.map((c, idx) => {
-                          const ocupacion = c.reservas.length;
-                          const llena = ocupacion >= c.capacidadMax;
-                          return (
-                            <div key={idx} className={cn(
-                              "p-1.5 rounded-lg text-[8px] font-bold leading-tight",
-                              llena ? "bg-amber-500 text-black" : "bg-brand-green text-brand-dark"
-                            )}>
-                              <div className="truncate">{c.asignatura}</div>
-                              <div className="opacity-60 truncate">{c.profesor.nombre}</div>
-                              {c.meetLink && (
-                                <a
-                                  href={c.meetLink}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={e => e.stopPropagation()}
-                                  className="block truncate underline opacity-70 hover:opacity-100 mt-0.5"
-                                >
-                                  🔗 Meet
-                                </a>
-                              )}
-                              <div className="mt-1 flex justify-between items-center">
-                                <span>{ocupacion}/{c.capacidadMax}👥</span>
-                                {c.estado === 'llena' && <span>🔒</span>}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </div>
+          <div className="space-y-3">
+            {clasesDiaOrdenadas.map((c, idx) => {
+              const hora = c.slot.split('-')[1] || '';
+              const ocupacion = c.reservas.length;
+              const llena = ocupacion >= c.capacidadMax;
+              return (
+                <Card key={idx} className="flex flex-col md:flex-row md:items-center gap-4 p-4">
+                  <div className="flex items-center gap-3 min-w-[80px]">
+                    <span className="text-2xl font-black text-brand-green">{hora}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white">{c.asignatura}</span>
+                      {c.tema && <span className="text-xs text-white/40">· {c.tema}</span>}
+                      {c.subtema && <span className="text-xs text-white/30">· {c.subtema}</span>}
+                    </div>
+                    <div className="text-sm text-white/40 mt-0.5">{c.profesor.nombre}</div>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {c.reservas.map((r, ri) => (
+                        <span key={ri} className="text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-bold">{r.estudianteNombre}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <span className={cn(
+                      "text-xs font-bold px-2 py-1 rounded-full",
+                      llena ? "bg-amber-500/20 text-amber-400" : "bg-brand-green/20 text-brand-green"
+                    )}>
+                      {ocupacion}/{c.capacidadMax} alumnos
+                    </span>
+                    {c.meetLink && (
+                      <a href={c.meetLink} target="_blank" rel="noreferrer" className="text-xs text-brand-green underline">
+                        Enlace Meet
+                      </a>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>
@@ -7554,16 +7615,6 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      {/* WhatsApp Support Button */}
-      <a 
-        href="https://wa.me/34600000000" 
-        target="_blank" 
-        rel="noopener noreferrer"
-        className="fixed bottom-6 right-6 z-50 bg-[#25D366] text-white px-6 py-3 rounded-full font-bold shadow-lg hover:scale-105 transition-transform flex items-center gap-2"
-      >
-        <MessageCircle size={20} />
-        Contacta con soporte
-      </a>
     </div>
   );
 }
