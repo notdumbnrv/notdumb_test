@@ -466,6 +466,12 @@ export const databaseService = {
     if (error) console.error('[Supabase] updateClaseEstado:', error.message);
   },
 
+  async updateCapacidadMax(claseId: string, capacidadMax: number): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.from('clases_publicadas').update({ capacidad_max: capacidadMax }).eq('id', claseId);
+    if (error) console.error('[Supabase] updateCapacidadMax:', error.message);
+  },
+
   async deleteClasePublicada(claseId: string): Promise<void> {
     if (!supabase) return;
     const { error } = await supabase.from('clases_publicadas').delete().eq('id', claseId);

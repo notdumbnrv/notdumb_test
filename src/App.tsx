@@ -6560,8 +6560,25 @@ export default function App() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="text-center">
-                        <p className="text-2xl font-bold">{ocupadas}/{clase.capacidadMax}</p>
-                        <p className="text-[10px] text-white/40">alumnos</p>
+                        <div className="flex items-center gap-1 justify-center">
+                          <span className="text-2xl font-bold">{ocupadas}/</span>
+                          <input
+                            type="number"
+                            min={ocupadas}
+                            max={20}
+                            value={clase.capacidadMax}
+                            disabled={clase.estado === 'cancelada'}
+                            onChange={e => {
+                              const val = Math.max(ocupadas, Number(e.target.value));
+                              setClasesPublicadas(prev => prev.map(c =>
+                                c.id === clase.id ? { ...c, capacidadMax: val, estado: val > c.reservas.filter(r => r.estado !== 'cancelada').length ? 'abierta' : 'llena' } : c
+                              ));
+                              databaseService.updateCapacidadMax(clase.id, val).catch(console.error);
+                            }}
+                            className="w-12 text-2xl font-bold bg-transparent text-center border-b border-white/20 focus:border-brand-green outline-none disabled:opacity-40"
+                          />
+                        </div>
+                        <p className="text-[10px] text-white/40">plazas</p>
                       </div>
                       {clase.estado !== 'cancelada' ? (
                         <Button variant="danger" className="text-xs" onClick={() => cancelarClasePublicada(clase.id)}>
