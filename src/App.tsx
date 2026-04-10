@@ -4520,57 +4520,98 @@ export default function App() {
             </div>
           )}
 
-          {studentDetailTab === 'reservas' && (
-            <Card className="space-y-6">
-              <div className="flex justify-between items-center">
-                <h3 className="text-lg font-bold flex items-center gap-2">
-                  <Calendar className="text-brand-green" size={20} /> Historial de Reservas
-                </h3>
-                <input 
-                  type="month" 
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm outline-none focus:border-brand-green/50"
-                  value={bookingHistoryMonth}
-                  onChange={(e) => setBookingHistoryMonth(e.target.value)}
-                />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/10">
-                      <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Fecha</th>
-                      <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Profesor</th>
-                      <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Asignatura</th>
-                      <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Asistencia</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(est.reservas || []).filter(r => r.fecha.startsWith(bookingHistoryMonth)).map((res, i) => (
-                      <tr key={i} className="border-b border-white/5">
-                        <td className="p-4 text-sm">{new Date(res.fecha).toLocaleDateString()} {res.hora}</td>
-                        <td className="p-4 text-sm">{res.profesor}</td>
-                        <td className="p-4 text-sm">{res.asignatura}</td>
-                        <td className="p-4">
-                          <span className={cn(
-                            "text-[10px] px-2 py-0.5 rounded-full font-bold uppercase",
-                            res.estado === 'asistida' ? "bg-brand-green/20 text-brand-green" : 
-                            res.estado === 'cancelada' ? "bg-red-500/20 text-red-500" : "bg-amber-500/20 text-amber-500"
-                          )}>
-                            {res.estado === 'asistida' ? 'Asistió' : 
-                             res.estado === 'cancelada' ? 'Cancelada' : 'Pendiente'}
-                          </span>
-                        </td>
+          {studentDetailTab === 'reservas' && (() => {
+            // Merge legacy est.reservas + new ReservaClase entries from clasesPublicadas
+            const desdeClasesPublicadas = clasesPublicadas.flatMap(c =>
+              c.reservas
+                .filter(r => r.estudianteId === est.id)
+                .map(r => ({
+                  fecha: r.fechaClase ? r.fechaClase.slice(0, 10) : c.semana,
+                  hora: c.slot.split('-')[1] || '',
+                  profesor: c.profesor.nombre,
+                  asignatura: c.asignatura,
+                  tema: c.subtema || c.tema || '',
+                  estado: r.estado as string,
+                  id: r.id,
+                }))
+            );
+            const idsDesdePub = new Set(desdeClasesPublicadas.map(r => r.id));
+            const desdeLegacy = (est.reservas || []).map(r => ({
+              fecha: r.fecha,
+              hora: r.hora,
+              profesor: r.profesor,
+              asignatura: r.asignatura,
+              tema: '',
+              estado: r.estado,
+              id: r.id,
+            })).filter(r => !idsDesdePub.has(r.id));
+
+            const todasLasReservas = [...desdeClasesPublicadas, ...desdeLegacy]
+              .sort((a, b) => b.fecha.localeCompare(a.fecha));
+            const filtradas = todasLasReservas.filter(r => r.fecha.startsWith(bookingHistoryMonth));
+
+            return (
+              <Card className="space-y-6">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-bold flex items-center gap-2">
+                    <Calendar className="text-brand-green" size={20} /> Historial de Clases
+                  </h3>
+                  <input
+                    type="month"
+                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-sm outline-none focus:border-brand-green/50"
+                    value={bookingHistoryMonth}
+                    onChange={(e) => setBookingHistoryMonth(e.target.value)}
+                  />
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10">
+                        <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Fecha</th>
+                        <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Asignatura / Tema</th>
+                        <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Profesor</th>
+                        <th className="p-4 text-[10px] font-black uppercase tracking-widest text-white/20">Estado</th>
                       </tr>
-                    ))}
-                    {(est.reservas || []).filter(r => r.fecha.startsWith(bookingHistoryMonth)).length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="p-8 text-center text-white/20 italic">No hay reservas para este mes</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+                    </thead>
+                    <tbody>
+                      {filtradas.map((res, i) => (
+                        <tr key={i} className="border-b border-white/5">
+                          <td className="p-4 text-sm whitespace-nowrap">
+                            {new Date(res.fecha + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                            {res.hora && <span className="text-white/40 ml-1">{res.hora}</span>}
+                          </td>
+                          <td className="p-4 text-sm">
+                            <span className="font-bold">{res.asignatura}</span>
+                            {res.tema && <span className="text-white/40 text-xs ml-2">· {res.tema}</span>}
+                          </td>
+                          <td className="p-4 text-sm text-white/60">{res.profesor}</td>
+                          <td className="p-4">
+                            <span className={cn(
+                              "text-[10px] px-2 py-0.5 rounded-full font-bold uppercase",
+                              res.estado === 'asistida'   ? "bg-brand-green/20 text-brand-green" :
+                              res.estado === 'ausente'    ? "bg-red-500/20 text-red-500" :
+                              res.estado === 'cancelada'  ? "bg-white/10 text-white/40" :
+                                                           "bg-amber-500/20 text-amber-500"
+                            )}>
+                              {res.estado === 'asistida'  ? 'Asistió' :
+                               res.estado === 'ausente'   ? 'Falta' :
+                               res.estado === 'cancelada' ? 'Cancelada' : 'Confirmada'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {filtradas.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="p-8 text-center text-white/20 italic">No hay clases para este mes</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-white/20">Total este mes: {filtradas.length} clase{filtradas.length !== 1 ? 's' : ''}</p>
+              </Card>
+            );
+          })()}
 
           {studentDetailTab === 'solicitudes' && (
             <Card className="space-y-6">
