@@ -120,19 +120,21 @@ async function nextFacturaId(): Promise<string> {
 }
 
 function getMondayISO(date = new Date()): string {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay(); // 0=Sun, 6=Sat
+  // Always use Spain timezone (Europe/Madrid) so the week is correct regardless of user's location
+  const spainDateStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(date); // "2026-04-12"
+  const [y, mo, d] = spainDateStr.split('-').map(Number);
+  // Compute day-of-week using UTC noon (safe from DST shifts)
+  const ref = new Date(Date.UTC(y, mo - 1, d, 12));
+  const dow = ref.getUTCDay(); // 0=Sun, 6=Sat
   let diff: number;
-  if (day === 0) diff = 1;        // Sunday → next Monday (+1)
-  else if (day === 6) diff = 2;   // Saturday → next Monday (+2)
-  else diff = 1 - day;            // Mon–Fri → this week's Monday
-  d.setDate(d.getDate() + diff);
-  // Use LOCAL date components (not toISOString) to avoid UTC timezone shifts
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
+  if (dow === 0) diff = 1;        // Sunday → next Monday
+  else if (dow === 6) diff = 2;   // Saturday → next Monday
+  else diff = 1 - dow;            // Mon–Fri → this week's Monday
+  const monday = new Date(Date.UTC(y, mo - 1, d + diff, 12));
+  return monday.toISOString().split('T')[0];
 }
 
 function addWeeks(dateStr: string, n: number): string {

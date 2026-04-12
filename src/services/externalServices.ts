@@ -20,16 +20,21 @@ else          console.warn('[Supabase] not configured — running in localStorag
 
 /**
  * Converts slot ("Lunes-15:00") + semana ISO date (Monday) to UTC ISO strings.
- * Spain is UTC+1 (CET) / UTC+2 (CEST). Uses UTC+1 approximation.
+ * Detects Spain's actual UTC offset (CET=+1 in winter, CEST=+2 in summer) via Intl.
  */
 export function slotToUTC(slot: string, semana: string): { startTime: string; endTime: string } {
-  const dias: Record<string, number> = { Lunes: 0, Martes: 1, Miércoles: 2, Jueves: 3, Viernes: 4 };
+  const dias: Record<string, number> = { Lunes: 0, Martes: 1, 'Miércoles': 2, Jueves: 3, Viernes: 4 };
   const [dia, hora] = slot.split('-');
   const [h, m] = hora.split(':').map(Number);
   const dayOffset = dias[dia] ?? 0;
   const [y, mo, d] = semana.split('-').map(Number);
-  // UTC+1 → subtract 1h to get UTC
-  const startUTC = new Date(Date.UTC(y, mo - 1, d + dayOffset, h - 1, m));
+  // Use noon UTC on that day as reference to detect Spain's offset (avoids midnight edge cases)
+  const ref = new Date(Date.UTC(y, mo - 1, d + dayOffset, 12));
+  const spainHour = Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid', hour: 'numeric', hour12: false,
+  }).format(ref)); // 13 (CET=UTC+1) or 14 (CEST=UTC+2)
+  const utcOffset = spainHour - 12; // 1 or 2
+  const startUTC = new Date(Date.UTC(y, mo - 1, d + dayOffset, h - utcOffset, m));
   const endUTC   = new Date(startUTC.getTime() + 60 * 60 * 1000);
   return { startTime: startUTC.toISOString(), endTime: endUTC.toISOString() };
 }
