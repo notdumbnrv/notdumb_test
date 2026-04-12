@@ -846,10 +846,20 @@ export default function App() {
           const slot: string = cp.slot || '';
           const hora = slot.includes('-') ? slot.split('-')[1] : '';
           const fechaClase = r.fecha_clase ? new Date(r.fecha_clase) : null;
+          // If fecha_clase is null, derive date from slot+semana (avoid always showing Monday)
+          const fallbackFecha = (() => {
+            if (!cp.semana || !slot) return cp.semana || '';
+            const offsets: Record<string, number> = { Lunes: 0, Martes: 1, 'Miércoles': 2, Jueves: 3, Viernes: 4 };
+            const [dia] = slot.split('-');
+            const offset = offsets[dia] ?? 0;
+            const d = new Date(cp.semana + 'T12:00:00Z');
+            d.setUTCDate(d.getUTCDate() + offset);
+            return d.toISOString().split('T')[0];
+          })();
           return {
             id:         r.id,
             claseId:    r.clase_id,
-            fecha:      fechaClase ? fechaClase.toISOString().split('T')[0] : (cp.semana || ''),
+            fecha:      fechaClase ? fechaClase.toISOString().split('T')[0] : fallbackFecha,
             hora:       hora,
             asignatura: cp.asignatura || '',
             profesor:   cp.profesor_nombre || '',
@@ -4521,12 +4531,22 @@ export default function App() {
           )}
 
           {studentDetailTab === 'reservas' && (() => {
+            // Helper: derive ISO date from slot ("Martes-17:00") + semana (Monday ISO)
+            const slotToDate = (slot: string, semana: string): string => {
+              const offsets: Record<string, number> = { Lunes: 0, Martes: 1, 'Miércoles': 2, Jueves: 3, Viernes: 4 };
+              const [dia] = slot.split('-');
+              const offset = offsets[dia] ?? 0;
+              const d = new Date(semana + 'T12:00:00Z');
+              d.setUTCDate(d.getUTCDate() + offset);
+              return d.toISOString().split('T')[0];
+            };
+
             // Merge legacy est.reservas + new ReservaClase entries from clasesPublicadas
             const desdeClasesPublicadas = clasesPublicadas.flatMap(c =>
               c.reservas
                 .filter(r => r.estudianteId === est.id)
                 .map(r => ({
-                  fecha: r.fechaClase ? r.fechaClase.slice(0, 10) : c.semana,
+                  fecha: r.fechaClase ? r.fechaClase.slice(0, 10) : slotToDate(c.slot, c.semana),
                   hora: c.slot.split('-')[1] || '',
                   profesor: c.profesor.nombre,
                   asignatura: c.asignatura,
