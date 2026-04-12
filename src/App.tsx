@@ -684,9 +684,9 @@ export default function App() {
     databaseService.loadClasesPublicadas(profesores).then(clases => {
       setClasesPublicadas(clases);
       console.log(`[Admin] Loaded ${clases.length} clases from Supabase`);
-      // Auto-select the most recent published week to avoid timezone mismatches
+      // Auto-select the most recent published week, normalizing to Monday (Spain TZ)
       if (clases.length > 0) {
-        const semanas = [...new Set(clases.map(c => c.semana))].sort().reverse();
+        const semanas = [...new Set(clases.map(c => getMondayISO(new Date(c.semana + 'T12:00:00Z'))))].sort().reverse();
         setSemanaAdmin(semanas[0]);
       }
     }).catch(console.error);
