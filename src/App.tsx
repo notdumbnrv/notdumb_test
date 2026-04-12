@@ -682,11 +682,16 @@ export default function App() {
       });
     }
     databaseService.loadClasesPublicadas(profesores).then(clases => {
-      setClasesPublicadas(clases);
-      console.log(`[Admin] Loaded ${clases.length} clases from Supabase`);
-      // Auto-select the most recent published week, normalizing to Monday (Spain TZ)
-      if (clases.length > 0) {
-        const semanas = [...new Set(clases.map(c => getMondayISO(new Date(c.semana + 'T12:00:00Z'))))].sort().reverse();
+      // Normalize each clase.semana to Spain-timezone Monday (fixes classes stored with wrong day)
+      const normalized = clases.map(c => ({
+        ...c,
+        semana: getMondayISO(new Date(c.semana + 'T12:00:00Z')),
+      }));
+      setClasesPublicadas(normalized);
+      console.log(`[Admin] Loaded ${normalized.length} clases from Supabase`);
+      // Auto-select the most recent published week
+      if (normalized.length > 0) {
+        const semanas = [...new Set(normalized.map(c => c.semana))].sort().reverse();
         setSemanaAdmin(semanas[0]);
       }
     }).catch(console.error);
@@ -697,11 +702,14 @@ export default function App() {
     if (screen !== 'horario-semanal' && screen !== 'mis-reservas') return;
     if (!supabase) return; // No Supabase configured — keep localStorage data
     databaseService.loadClasesPublicadas(profesores).then(clases => {
-      setClasesPublicadas(clases);
+      const normalized = clases.map(c => ({
+        ...c,
+        semana: getMondayISO(new Date(c.semana + 'T12:00:00Z')),
+      }));
+      setClasesPublicadas(normalized);
       // Auto-select the most recent week that has published classes
-      // This avoids timezone mismatches between admin (Spain) and students elsewhere
-      if (clases.length > 0 && screen === 'horario-semanal') {
-        const semanas = [...new Set(clases.map(c => c.semana))].sort().reverse();
+      if (normalized.length > 0 && screen === 'horario-semanal') {
+        const semanas = [...new Set(normalized.map(c => c.semana))].sort().reverse();
         setSemanaAlumno(semanas[0]);
       }
     }).catch(console.error);
