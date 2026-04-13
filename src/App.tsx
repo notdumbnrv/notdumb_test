@@ -2692,9 +2692,20 @@ export default function App() {
       <div className="max-w-4xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <h2 className="text-3xl font-bold">Mis Reservas</h2>
-          <Button variant="secondary" onClick={() => setScreen(estudianteActual?.rol === 'alumno_prueba' ? 'menu-alumno-prueba' : 'menu-alumno-recurrente')}>
-            <ChevronLeft size={20} /> Volver
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => {
+              if (!supabase) return;
+              databaseService.loadClasesPublicadas(profesores).then(clases => {
+                const normalized = clases.map(c => ({ ...c, semana: getMondayISO(new Date(c.semana + 'T12:00:00Z')) }));
+                setClasesPublicadas(normalized);
+              });
+            }}>
+              <RefreshCw size={14} /> Actualizar
+            </Button>
+            <Button variant="secondary" onClick={() => setScreen(estudianteActual?.rol === 'alumno_prueba' ? 'menu-alumno-prueba' : 'menu-alumno-recurrente')}>
+              <ChevronLeft size={20} /> Volver
+            </Button>
+          </div>
         </div>
 
         <section>
