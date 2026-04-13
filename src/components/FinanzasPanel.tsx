@@ -70,6 +70,7 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
   const [loading, setLoading]           = useState(false);
   const [showConfig, setShowConfig]     = useState(false);
   const [showDescargaMasiva, setShowDescargaMasiva] = useState(false);
+  const [selectedPDFs, setSelectedPDFs] = useState<Set<string>>(new Set());
 
   // Serie de facturación (localStorage)
   const [seriePrefix, setSeriePrefix] = useState<string>(
@@ -201,6 +202,15 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
 
   // ── Descarga masiva PDFs ─────────────────────────────────────────────────────
   const facturasConUrl = facturasFiltradas.filter(f => f.url && f.url !== '#');
+  const togglePDF = (id: string) => setSelectedPDFs(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+  const toggleAllPDFs = () => {
+    if (selectedPDFs.size === facturasConUrl.length) setSelectedPDFs(new Set());
+    else setSelectedPDFs(new Set(facturasConUrl.map(f => f.id)));
+  };
 
   return (
     <div className="space-y-8">
@@ -321,31 +331,54 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
               </div>
             </div>
 
-            {/* Panel descarga masiva */}
+            {/* Panel descarga masiva con selección */}
             {showDescargaMasiva && facturasConUrl.length > 0 && (
               <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/20 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-blue-300">{facturasConUrl.length} facturas con PDF disponible</p>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={selectedPDFs.size === facturasConUrl.length}
+                      onChange={toggleAllPDFs}
+                      className="w-4 h-4 accent-blue-400 cursor-pointer"
+                    />
+                    <span className="text-sm font-bold text-blue-300">
+                      {selectedPDFs.size === 0
+                        ? `${facturasConUrl.length} facturas con PDF`
+                        : `${selectedPDFs.size} de ${facturasConUrl.length} seleccionadas`}
+                    </span>
+                  </label>
                   <button
-                    className="text-xs font-bold text-blue-400 hover:text-blue-300 underline"
+                    disabled={selectedPDFs.size === 0}
+                    className="text-xs font-bold text-blue-400 hover:text-blue-300 underline disabled:opacity-30 disabled:cursor-not-allowed"
                     onClick={() => {
-                      facturasConUrl.forEach((f, i) => {
+                      const seleccionadas = facturasConUrl.filter(f => selectedPDFs.has(f.id));
+                      seleccionadas.forEach((f, i) => {
                         setTimeout(() => window.open(f.url!, '_blank'), i * 400);
                       });
                     }}
                   >
-                    Abrir todas en nuevas pestañas
+                    Abrir seleccionadas en nuevas pestañas
                   </button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
                   {facturasConUrl.map(f => {
                     const { nombre } = enrichWithStudent(f);
+                    const checked = selectedPDFs.has(f.id);
                     return (
-                      <a key={f.id} href={f.url!} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 rounded-xl text-xs text-white/70 hover:text-white transition-colors">
+                      <label key={f.id} className={cn(
+                        'flex items-center gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer transition-colors',
+                        checked ? 'bg-blue-500/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
+                      )}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePDF(f.id)}
+                          className="w-3.5 h-3.5 accent-blue-400 cursor-pointer shrink-0"
+                        />
                         <ExternalLink size={11} className="text-blue-400 shrink-0" />
                         <span className="truncate">{f.id} — {nombre || f.fecha?.slice(0,10)}</span>
-                      </a>
+                      </label>
                     );
                   })}
                 </div>
