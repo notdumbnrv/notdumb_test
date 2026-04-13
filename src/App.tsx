@@ -111,12 +111,12 @@ async function nextFacturaId(): Promise<string> {
       .from('facturas')
       .select('*', { count: 'exact', head: true });
     const n = (count ?? 0) + 1;
-    return `${prefix}${anio}-${n}`;
+    return `${prefix}${anio}-${String(n).padStart(4, '0')}`;
   }
   // Fallback: localStorage counter
   const counter = Number(localStorage.getItem('factura_serie_contador') || '1');
   localStorage.setItem('factura_serie_contador', String(counter + 1));
-  return `${prefix}${anio}-${counter}`;
+  return `${prefix}${anio}-${String(counter).padStart(4, '0')}`;
 }
 
 function getMondayISO(date = new Date()): string {
