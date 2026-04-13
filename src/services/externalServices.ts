@@ -143,7 +143,9 @@ export const authService = {
 
   async resetPassword(email: string) {
     if (!supabase) return { error: 'Supabase not configured' };
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://notdumb-software.vercel.app',
+    });
     return { error: error?.message ?? null };
   },
 
