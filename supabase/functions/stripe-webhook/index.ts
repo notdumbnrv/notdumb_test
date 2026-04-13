@@ -187,7 +187,8 @@ Deno.serve(async (req) => {
   const { count: facturaCount } = await supabase
     .from('facturas')
     .select('*', { count: 'exact', head: true });
-  const facturaId = `${prefix}${anio}-${(facturaCount ?? 0) + 1}`;
+  const n = (facturaCount ?? 0) + 1;
+  const facturaId = `${prefix}${anio}-${String(n).padStart(4, '0')}`; // A2026-0001, A2026-0002...
   await supabase.from('facturas').insert({
     id:                       facturaId,
     estudiante_id:            student.id,
