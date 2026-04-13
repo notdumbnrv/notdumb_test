@@ -385,10 +385,39 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
               </div>
             )}
 
+            {/* Barra de acción cuando hay facturas seleccionadas */}
+            {selectedPDFs.size > 0 && (
+              <div className="mb-4 flex items-center justify-between px-4 py-3 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+                <span className="text-sm font-bold text-blue-300">{selectedPDFs.size} factura{selectedPDFs.size > 1 ? 's' : ''} seleccionada{selectedPDFs.size > 1 ? 's' : ''}</span>
+                <div className="flex gap-3">
+                  <button onClick={() => setSelectedPDFs(new Set())} className="text-xs text-white/40 hover:text-white">Deseleccionar todo</button>
+                  <button
+                    className="text-xs font-bold text-blue-400 hover:text-blue-300 underline"
+                    onClick={() => {
+                      const seleccionadas = facturasFiltradas.filter(f => selectedPDFs.has(f.id) && f.url && f.url !== '#');
+                      if (seleccionadas.length === 0) { alert('Las facturas seleccionadas no tienen PDF disponible.'); return; }
+                      seleccionadas.forEach((f, i) => setTimeout(() => window.open(f.url!, '_blank'), i * 400));
+                    }}
+                  >
+                    Abrir PDFs seleccionados
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
                   <tr className="text-[10px] font-black uppercase tracking-widest text-white/20 border-b border-white/5">
+                    <th className="pb-4 pr-3 w-8">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-blue-400 cursor-pointer"
+                        checked={facturasConUrl.length > 0 && facturasConUrl.every(f => selectedPDFs.has(f.id))}
+                        onChange={toggleAllPDFs}
+                        title="Seleccionar todas"
+                      />
+                    </th>
                     <th className="pb-4">Factura</th>
                     <th className="pb-4">Cliente</th>
                     <th className="pb-4">Pack / Concepto</th>
@@ -406,8 +435,19 @@ export const FinanzasPanel: React.FC<FinanzasPanelProps> = ({ facturas: facturas
                     const metodo = usingSB ? f.metodo_pago : f.metodoPago;
                     const fecha  = f.fecha ? f.fecha.split('T')[0] : '—';
                     const estado = f.estado ?? 'pendiente';
+                    const tieneUrl = f.url && f.url !== '#';
+                    const checked = selectedPDFs.has(f.id);
                     return (
-                      <tr key={f.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                      <tr key={f.id} className={cn('border-b border-white/5 transition-colors', checked ? 'bg-blue-500/5' : 'hover:bg-white/5')}>
+                        <td className="py-4 pr-3">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!tieneUrl}
+                            onChange={() => tieneUrl && togglePDF(f.id)}
+                            className="w-4 h-4 accent-blue-400 cursor-pointer disabled:opacity-20 disabled:cursor-not-allowed"
+                          />
+                        </td>
                         <td className="py-4 font-mono text-xs text-white/60">{f.id}</td>
                         <td className="py-4">
                           <p className="font-bold">{nombre || '—'}</p>
