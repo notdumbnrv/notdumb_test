@@ -6451,8 +6451,7 @@ export default function App() {
     if (!supabase || isRefreshingMeet) return;
     setIsRefreshingMeet(true);
     try {
-      const profesoresActuales = profesores;
-      const clases = await databaseService.loadClasesPublicadas(profesoresActuales);
+      const clases = await databaseService.loadClasesPublicadas(profesores);
       if (clases.length > 0) {
         setClasesPublicadas(clases);
         console.log(`[MeetLinks] Refreshed ${clases.length} clases from Supabase`);
@@ -6462,6 +6461,29 @@ export default function App() {
     } finally {
       setIsRefreshingMeet(false);
     }
+  };
+
+  const [isDispararMeet, setIsDispararMeet] = useState(false);
+  const dispararWebhookMeet = async () => {
+    const sinLink = clasesPublicadas.filter(c => c.semana === semanaAdmin && !c.meetLink);
+    if (sinLink.length === 0) {
+      alert('Todas las clases de esta semana ya tienen enlace de Meet.');
+      return;
+    }
+    const ok = window.confirm(`¿Re-disparar el webhook de Make para ${sinLink.length} clase(s) sin Meet link?`);
+    if (!ok) return;
+    setIsDispararMeet(true);
+    let ok2 = 0;
+    for (const clase of sinLink) {
+      try {
+        await notificationService.crearClaseCalendar(clase);
+        ok2++;
+      } catch (err) {
+        console.error('[MeetLinks] Error re-firing webhook for', clase.id, err);
+      }
+    }
+    setIsDispararMeet(false);
+    alert(`Webhook disparado para ${ok2} clase(s). En 30-60 segundos pulsa "Actualizar links Meet" para ver los enlaces.`);
   };
 
   const renderClasesPublicadas = () => {
@@ -6486,7 +6508,11 @@ export default function App() {
               {DIAS.map(d => <option key={d} value={d} className="bg-brand-dark">{d}</option>)}
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="secondary" onClick={dispararWebhookMeet} disabled={isDispararMeet} title="Re-dispara el webhook de Make para clases sin Meet link esta semana">
+              {isDispararMeet ? <RefreshCw size={16} className="animate-spin" /> : <Video size={16} />}
+              {isDispararMeet ? 'Disparando...' : 'Generar Meet links'}
+            </Button>
             <Button variant="secondary" onClick={refreshMeetLinks} disabled={isRefreshingMeet} title="Re-fetch clases desde Supabase para obtener los links de Meet actualizados">
               {isRefreshingMeet ? <RefreshCw size={16} className="animate-spin" /> : <RefreshCw size={16} />}
               {isRefreshingMeet ? 'Actualizando...' : 'Actualizar links Meet'}
