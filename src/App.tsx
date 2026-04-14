@@ -6465,25 +6465,40 @@ export default function App() {
 
   const [isDispararMeet, setIsDispararMeet] = useState(false);
   const dispararWebhookMeet = async () => {
-    const sinLink = clasesPublicadas.filter(c => c.semana === semanaAdmin && !c.meetLink);
-    if (sinLink.length === 0) {
-      alert('Todas las clases de esta semana ya tienen enlace de Meet.');
-      return;
-    }
-    const ok = window.confirm(`¿Re-disparar el webhook de Make para ${sinLink.length} clase(s) sin Meet link?`);
-    if (!ok) return;
+    if (isDispararMeet) return;
     setIsDispararMeet(true);
-    let ok2 = 0;
-    for (const clase of sinLink) {
-      try {
-        await notificationService.crearClaseCalendar(clase);
-        ok2++;
-      } catch (err) {
-        console.error('[MeetLinks] Error re-firing webhook for', clase.id, err);
+    try {
+      // Fetch fresh from Supabase to get latest state
+      const clasesFrescas = supabase
+        ? await databaseService.loadClasesPublicadas(profesores)
+        : clasesPublicadas;
+      const sinLink = clasesFrescas.filter(c => {
+        const semanaOk = getMondayISO(new Date(c.semana + 'T12:00:00Z')) === semanaAdmin;
+        return semanaOk && !c.meetLink;
+      });
+      if (sinLink.length === 0) {
+        alert(`No hay clases sin Meet link en la semana ${semanaAdmin}.\n\nClases encontradas esta semana: ${clasesFrescas.filter(c => getMondayISO(new Date(c.semana + 'T12:00:00Z')) === semanaAdmin).length}`);
+        setIsDispararMeet(false);
+        return;
       }
+      const ok = window.confirm(`¿Re-disparar el webhook de Make para ${sinLink.length} clase(s) sin Meet link?`);
+      if (!ok) { setIsDispararMeet(false); return; }
+      let disparadas = 0;
+      for (const clase of sinLink) {
+        try {
+          await notificationService.crearClaseCalendar(clase);
+          disparadas++;
+        } catch (err) {
+          console.error('[MeetLinks] Error re-firing webhook for', clase.id, err);
+        }
+      }
+      alert(`Webhook disparado para ${disparadas} clase(s). En 30-60 segundos pulsa "Actualizar links Meet".`);
+    } catch (err) {
+      console.error('[MeetLinks] dispararWebhookMeet error:', err);
+      alert('Error al cargar las clases. Revisa la consola.');
+    } finally {
+      setIsDispararMeet(false);
     }
-    setIsDispararMeet(false);
-    alert(`Webhook disparado para ${ok2} clase(s). En 30-60 segundos pulsa "Actualizar links Meet" para ver los enlaces.`);
   };
 
   const renderClasesPublicadas = () => {
