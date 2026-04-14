@@ -11,13 +11,16 @@
 
 import Stripe from 'https://esm.sh/stripe@14?target=deno';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { corsHeaders, json } from '../_shared/cors.ts';
+import { getCorsHeaders, json } from '../_shared/cors.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
   apiVersion: '2023-10-16',
 });
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get('Origin');
+  const corsHeaders = getCorsHeaders(origin);
+
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   // ── Parse body ──────────────────────────────────────────────────────────────
@@ -26,7 +29,7 @@ Deno.serve(async (req) => {
     pack_nombre:        string;
     pack_precio:        number;
     pack_creditos:      number;
-    estudiante_id:      number;
+    estudiante_id:      string;
     stripe_customer_id: string | null;
     success_url:        string;
     cancel_url:         string;
@@ -35,7 +38,7 @@ Deno.serve(async (req) => {
   try {
     body = await req.json();
   } catch {
-    return json({ error: 'JSON inválido' }, 400);
+    return json({ error: 'JSON inválido' }, 400, origin);
   }
 
   const {
@@ -43,8 +46,23 @@ Deno.serve(async (req) => {
     estudiante_id, stripe_customer_id, success_url, cancel_url,
   } = body;
 
-  if (!pack_id || !pack_precio || !pack_creditos || !estudiante_id) {
-    return json({ error: 'Faltan campos obligatorios' }, 400);
+  if (!pack_id || !pack_nombre || pack_precio == null || pack_creditos == null || !estudiante_id) {
+    return json({ error: 'Faltan campos obligatorios' }, 400, origin);
+  }
+
+  // ── Validar inputs ──────────────────────────────────────────────────────────
+  if (typeof pack_precio !== 'number' || pack_precio <= 0 || pack_precio > 500) {
+    return json({ error: 'pack_precio inválido' }, 400, origin);
+  }
+  if (typeof pack_creditos !== 'number' || (![-1].includes(pack_creditos) && (pack_creditos < 1 || pack_creditos > 100))) {
+    return json({ error: 'pack_creditos inválido' }, 400, origin);
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(estudiante_id)) {
+    return json({ error: 'estudiante_id inválido' }, 400, origin);
+  }
+  const allowedHost = Deno.env.get('ALLOWED_ORIGIN') ?? '';
+  if (allowedHost && success_url && !success_url.startsWith(allowedHost)) {
+    return json({ error: 'success_url no permitida' }, 400, origin);
   }
 
   // ── Obtener o crear cliente Stripe ──────────────────────────────────────────
@@ -106,5 +124,5 @@ Deno.serve(async (req) => {
     },
   });
 
-  return json({ url: session.url });
+  return json({ url: session.url }, 200, origin);
 });

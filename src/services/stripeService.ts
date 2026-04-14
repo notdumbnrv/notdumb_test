@@ -10,12 +10,9 @@
 
 import { CreditPack } from '../types';
 
-const EDGE_FUNCTION_URL = 'https://krqauauxsdletwsukvus.supabase.co/functions/v1/create-checkout-session';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
+const EDGE_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/create-checkout-session`;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-
-// Debug on app load — visible in browser console
-console.log('[Stripe] Edge function URL:', EDGE_FUNCTION_URL);
-console.log('[Stripe] Anon key present:', SUPABASE_ANON_KEY.length > 0, '— length:', SUPABASE_ANON_KEY.length);
 
 // ─── CHECKOUT ────────────────────────────────────────────────────────────────
 
@@ -35,8 +32,6 @@ export async function redirectToCheckout(
     cancel_url:         `${window.location.origin}?payment=cancelled`,
   };
 
-  console.log('[Stripe] → create-checkout-session payload:', payload);
-
   try {
     const resp = await fetch(EDGE_FUNCTION_URL, {
       method: 'POST',
@@ -47,26 +42,22 @@ export async function redirectToCheckout(
       body: JSON.stringify(payload),
     });
 
-    console.log('[Stripe] ← response status:', resp.status, resp.statusText);
-
     if (!resp.ok) {
       const errText = await resp.text();
-      console.error('[Stripe] ← error body:', errText);
+      console.error('[Stripe] error:', resp.status);
       alert(`Error al iniciar el pago (${resp.status}): ${errText}`);
       return;
     }
 
     const data = await resp.json();
-    console.log('[Stripe] ← success data:', data);
 
     if (data.url) {
       window.location.href = data.url;
     } else {
-      console.error('[Stripe] ← no URL in response:', data);
       alert('Error: no se recibió URL de Stripe.');
     }
   } catch (err) {
-    console.error('[Stripe] redirectToCheckout network error:', err);
+    console.error('[Stripe] network error:', err);
     alert('Error de conexión al procesar el pago.');
   }
 }
