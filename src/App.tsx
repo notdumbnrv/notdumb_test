@@ -1875,7 +1875,7 @@ export default function App() {
     ));
 
     databaseService.saveReserva(reserva).catch(console.error);
-    databaseService.updateStudentCreditos(estudianteActual.id, nuevosCreditos).catch(console.error);
+    databaseService.saveStudent(updatedEst).catch(console.error);
 
     const webhook = estudianteActual.tienePrueba
       ? notificationService.confirmacionReservaPrueba(updatedEst, clase)
@@ -1915,7 +1915,7 @@ export default function App() {
           ? { ...c, estado: 'abierta', reservas: c.reservas.map(r => r.id === reservaId ? { ...r, estado: 'cancelada' as const } : r) }
           : c
       ));
-      databaseService.updateStudentCreditos(estudianteActual.id, updatedEst.creditos).catch(console.error);
+      databaseService.saveStudent(updatedEst).catch(console.error);
     }
 
     databaseService.updateReservaEstado(reservaId, 'cancelada').catch(console.error);
